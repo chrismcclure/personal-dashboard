@@ -6,7 +6,7 @@ Calculations take the as-of time supplied by the caller. The civil date is that 
 
 ## Streak
 
-A Streak counts consecutive calendar days since a start date. It does not record daily check-ins. The card and detail say so.
+A Streak counts consecutive calendar days since a start date. It does not record daily check-ins. The card says "Since start · no check-ins". The detail page says the count is calendar days since the start and is not a daily check-in.
 
 The document stores a title, an optional commitment description, the current run's start date, and archived runs. An archived run stores its start date, the reset date, and an optional note. The reset date belongs to the new run, so an archived duration is the civil days from its start up to but not including its reset date. A reset on the current run's start date archives a zero-day run.
 
@@ -60,7 +60,7 @@ Streak is a registered widget type named Streak. Add widget lists it and opens i
 - Verification: automated test
 - Scope: delivered
 
-A Streak requires a title and a start date and accepts an optional commitment. A future start date is rejected. Unknown JSON fields are rejected. The card and detail explain that the count is elapsed calendar days, not a daily check-in.
+A Streak requires a title and a start date and accepts an optional commitment. A future start date is rejected. Unknown JSON fields are rejected. The card says "Since start · no check-ins". The detail page explains that the count is elapsed calendar days, not a daily check-in.
 
 ### STK-003
 
@@ -92,7 +92,7 @@ Editing the title or commitment does not change the runs. A start-date edit is r
 - Verification: automated test
 - Scope: delivered
 
-The Streak card shows the current streak, the start date, and the personal best. The detail shows the commitment, both lengths, earlier runs and notes, and the reset action. No earlier runs says "No earlier runs."
+The Streak card shows the current streak, the start date, the personal best, and "Since start · no check-ins". The detail shows the commitment, both lengths, the full elapsed-day explanation, earlier runs and notes, and the reset action. No earlier runs says "No earlier runs."
 
 ### CD-001
 

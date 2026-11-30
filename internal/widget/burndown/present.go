@@ -11,23 +11,29 @@ import (
 
 // CardModel is the display data for a Burndown card and detail summary.
 type CardModel struct {
-	ID           string
-	Title        string
-	Palette      string
-	Amount       string
-	Unit         string
-	Days         string
-	Completion   string
-	Progress     int
-	ProgressText string
-	Recorded     string
-	Caption      string
-	Footnote     string
-	RecordedLine string
-	ForecastLine string
-	RecordedDot  string
-	ForecastDot  string
-	Broken       bool
+	ID            string
+	Title         string
+	Palette       string
+	Amount        string
+	Unit          string
+	CardAmount    string
+	CardUnit      string
+	Days          string
+	Completion    string
+	Progress      int
+	ProgressText  string
+	Recorded      string
+	ShortRecorded string
+	Caption       string
+	Legend        string
+	Footnote      string
+	RecordedLine  string
+	ForecastLine  string
+	ForecastFill  string
+	RecordedDot   string
+	ForecastStart string
+	ForecastEnd   string
+	Broken        bool
 }
 
 // FormModel is the Burndown create and edit form.
@@ -68,16 +74,37 @@ func cardModel(item widget.Instance, asOf time.Time) CardModel {
 	if err != nil {
 		return brokenModel(item)
 	}
+	cardValue, cardUnit := cardAmount(view.Projected, doc.Scale, doc.Unit)
 	model := CardModel{
 		ID: item.ID, Title: item.Title, Palette: Palette(item.ID), Unit: doc.Unit,
-		Amount: FormatMinor(view.Projected, doc.Scale), Progress: view.Progress,
-		ProgressText: fmt.Sprintf("%d%% complete", view.Progress),
-		Footnote:     "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.",
-		Days:         daysText(view), Completion: completionText(view),
-		Recorded: recordedText(doc, view), Caption: captionText(view),
+		Amount: FormatMinor(view.Projected, doc.Scale), CardAmount: cardValue, CardUnit: cardUnit,
+		Progress: view.Progress, ProgressText: fmt.Sprintf("%d%% complete", view.Progress),
+		Footnote: "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.",
+		Days:     daysText(view), Completion: completionText(view),
+		Recorded: recordedText(doc, view), ShortRecorded: shortRecorded(view),
+		Caption: captionText(view), Legend: legendText(view),
 	}
-	model.RecordedLine, model.ForecastLine, model.RecordedDot, model.ForecastDot = chartLines(view.RecordedPoints, view.ForecastPoints)
+	model.RecordedLine, model.ForecastLine, model.RecordedDot, model.ForecastStart, model.ForecastEnd, model.ForecastFill = chartLines(view.RecordedPoints, view.ForecastPoints)
 	return model
+}
+
+// cardAmount formats a homepage amount. Whole USD dollars use a dollar sign.
+// Implements: UI-016
+// Spec: docs/specs/dashboard-design.md
+func cardAmount(amount int64, scale int, unit string) (string, string) {
+	if !strings.EqualFold(unit, "USD") || scale != 2 {
+		return FormatMinor(amount, scale), unit
+	}
+	sign := ""
+	value := amount
+	if value < 0 {
+		sign = "-"
+		value = -value
+	}
+	if value%100 == 0 {
+		return sign + "$" + groupDigits(strconv.FormatInt(value/100, 10)), ""
+	}
+	return sign + "$" + FormatMinor(value, scale), ""
 }
 
 func brokenModel(item widget.Instance) CardModel {
@@ -104,11 +131,33 @@ func completionText(view Projection) string {
 	return "Estimated completion " + view.Completion.Display()
 }
 
+func shortRecorded(view Projection) string {
+	if !view.HasRecorded {
+		return "No balance recorded"
+	}
+	return "Recorded " + view.RecordedDate.Display()
+}
+
 func recordedText(doc Document, view Projection) string {
 	if !view.HasRecorded {
 		return "No balance recorded"
 	}
 	return "Latest recorded balance " + FormatMinor(view.Recorded, doc.Scale) + " " + doc.Unit + " on " + view.RecordedDate.Display()
+}
+
+func legendText(view Projection) string {
+	recorded := len(view.RecordedPoints) > 0
+	forecast := len(view.ForecastPoints) > 0
+	switch {
+	case recorded && forecast:
+		return "Recorded / Projected"
+	case recorded:
+		return "Recorded"
+	case forecast:
+		return "Projected"
+	default:
+		return "No recorded history."
+	}
 }
 
 func captionText(view Projection) string {
@@ -142,10 +191,10 @@ func Palette(id string) string {
 // chartLines draws recorded history as a solid series and the forecast as a dashed series.
 // Implements: UI-011
 // Spec: docs/specs/dashboard-design.md
-func chartLines(recorded, forecast []Point) (string, string, string, string) {
+func chartLines(recorded, forecast []Point) (string, string, string, string, string, string) {
 	all := append(append([]Point{}, recorded...), forecast...)
 	if len(all) == 0 {
-		return "", "", "", ""
+		return "", "", "", "", "", ""
 	}
 	minDate, maxDate := all[0].Date, all[0].Date
 	minAmount, maxAmount := all[0].Amount, all[0].Amount
@@ -178,7 +227,25 @@ func chartLines(recorded, forecast []Point) (string, string, string, string) {
 	}
 	solid, solidDot := line(recorded)
 	dashed, dashedDot := line(forecast)
-	return solid, dashed, solidDot, dashedDot
+	start, end := "", ""
+	if dashed != "" {
+		parts := strings.Fields(dashed)
+		start = parts[0]
+		end = parts[len(parts)-1]
+	} else if dashedDot != "" {
+		start = dashedDot
+	}
+	return solid, dashed, solidDot, start, end, fillUnder(dashed)
+}
+
+func fillUnder(line string) string {
+	parts := strings.Fields(line)
+	if len(parts) < 2 {
+		return ""
+	}
+	firstX, _, _ := strings.Cut(parts[0], ",")
+	lastX, _, _ := strings.Cut(parts[len(parts)-1], ",")
+	return line + " " + lastX + ",56 " + firstX + ",56"
 }
 
 func chartX(date, minDate, maxDate Date) int {

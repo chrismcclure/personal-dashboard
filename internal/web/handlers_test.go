@@ -81,7 +81,7 @@ func TestNoteLifecycle(t *testing.T) {
 
 	dashboard := session.get(t, "/")
 	dash := dashboard.Body.String()
-	if !strings.Contains(dash, "Alpha") || !strings.Contains(dash, "Projected remaining") || strings.Contains(dash, "<button") {
+	if !strings.Contains(dash, "Alpha") || !strings.Contains(dash, "Projected remaining") || !strings.Contains(dash, "Principal-only estimate") || strings.Contains(dash, "<button") || strings.Contains(dash, "exclude interest") {
 		t.Fatalf("card missing summary or contains a nested control: %s", dash)
 	}
 	if strings.Count(dash, `href="/widgets/new"`) < 2 || !strings.Contains(dash, "Add a widget") {
@@ -668,8 +668,17 @@ func TestDashboardEdgeStates(t *testing.T) {
 	_, recordedHandler := newApp(t, recordedStore)
 	recorded := startSession(t, recordedHandler).get(t, "/")
 	body := recorded.Body.String()
-	if !strings.Contains(body, "Latest recorded balance") || !strings.Contains(body, "80.00") || !strings.Contains(body, "pd-spark-recorded") || !strings.Contains(body, "1 Mar 2026") {
+	if !strings.Contains(body, "Recorded 1 Mar 2026") || !strings.Contains(body, "$80") || !strings.Contains(body, "pd-spark-recorded") {
 		t.Fatalf("recorded balance missing: %s", body)
+	}
+	items, err := recordedStore.List(context.Background())
+	if err != nil || len(items) != 1 {
+		t.Fatal(err)
+	}
+	detail := startSession(t, recordedHandler).get(t, "/widgets/"+items[0].ID)
+	detailBody := detail.Body.String()
+	if !strings.Contains(detailBody, "Latest recorded balance") || !strings.Contains(detailBody, "80.00") {
+		t.Fatalf("detail recorded balance missing: %s", detailBody)
 	}
 }
 

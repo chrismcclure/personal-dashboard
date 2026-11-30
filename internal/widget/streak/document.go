@@ -19,6 +19,7 @@ const (
 	typeDesc = "Count calendar days since a start date, with an explicit reset."
 
 	checkinNote = "Calendar days since the start. This is not a daily check-in."
+	cardNote    = "Since start · no check-ins"
 	maxTitle    = 120
 	maxText     = 2000
 	maxNote     = 500

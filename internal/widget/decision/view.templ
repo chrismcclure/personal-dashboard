@@ -8,13 +8,18 @@ import (
 )
 
 // Card shows the countdown or review status and a short commitment.
-// Implements: DC-003, DC-005, DC-006
+// Implements: DC-003, DC-005, DC-006, UI-017
 // Spec: docs/specs/0003-more-widgets.md
 templ Card(item widget.Instance, asOf time.Time) {
 	{{ model := cardModel(item, asOf) }}
 	<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
 		<div class="pd-card-top">
-			<span class="pd-badge">DECISION</span>
+			<span class="pd-type">
+				<span class="pd-icon" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 3v18M6 4h12l-2.5 4L18 12H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+				</span>
+				<span class="pd-badge">DECISION</span>
+			</span>
 			<span class="pd-arrow" aria-hidden="true">→</span>
 		</div>
 		<h2 class="pd-card-title user-text">{ model.Title }</h2>

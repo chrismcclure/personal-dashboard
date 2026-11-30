@@ -90,7 +90,7 @@ The engine returns an error for a negative reduction, a negative amount, or a ta
 
 ## What the person sees
 
-The dashboard card shows the title, the projected remaining amount with its unit, progress, the estimated completion date, and the estimated days remaining. Projected figures are labeled "Projected". Unknown completion uses "No estimate". A footnote reads "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes."
+The dashboard card shows the title, the projected remaining amount, progress, the estimated completion date, and the estimated days remaining. Projected figures are labeled "Projected". Unknown completion uses "No estimate". The card says "Principal-only estimate". A whole-dollar USD amount on the card uses a dollar sign and grouped dollars. The detail page shows the scaled amount, the unit, and "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes."
 
 The detail page shows the full configuration, recorded actuals, recorded observations, unconfirmed past occurrences, and the future schedule. Recorded events and forecasts are visually distinct. The same footnote is shown. Settings can be edited without deleting actuals or observations. A start-date change that would put an existing event before the start is rejected.
 
@@ -210,7 +210,7 @@ The engine returns an error for a negative reduction, a negative amount, or a ta
 - Verification: automated test
 - Scope: delivered
 
-Projected figures are labeled Projected. Unknown completion uses "No estimate". The card and detail show "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes." The projection does not add interest, escrow, fees, or other balance changes.
+Projected figures are labeled Projected. Unknown completion uses "No estimate". The card says "Principal-only estimate". The detail page shows "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes." The projection does not add interest, escrow, fees, or other balance changes.
 
 ### BD-012
 

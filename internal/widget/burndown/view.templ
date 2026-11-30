@@ -8,7 +8,7 @@ import (
 )
 
 // Card is the Burndown summary. The whole card is one link.
-// Implements: UI-006, UI-007, UI-008
+// Implements: UI-006, UI-007, UI-008, UI-016, UI-017
 // Spec: docs/specs/dashboard-design.md
 templ Card(item widget.Instance, asOf time.Time) {
 	{{ model := cardModel(item, asOf) }}
@@ -16,7 +16,7 @@ templ Card(item widget.Instance, asOf time.Time) {
 		@brokenCard(model)
 	} else {
 		<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
-			@cardBody(model)
+			@cardBody(model, true)
 		</a>
 	}
 }
@@ -32,7 +32,15 @@ templ brokenCard(model CardModel) {
 	</a>
 }
 
-templ cardBody(model CardModel) {
+templ cardBody(model CardModel, compact bool) {
+	{{
+		amount, unit := model.Amount, model.Unit
+		recorded, note, legend := model.Recorded, model.Footnote, model.Caption
+		if compact {
+			amount, unit = model.CardAmount, model.CardUnit
+			recorded, note, legend = model.ShortRecorded, "Principal-only estimate", model.Legend
+		}
+	}}
 	<div class="pd-card-top">
 		<span class="pd-type">
 			<span class="pd-icon" aria-hidden="true">
@@ -46,12 +54,16 @@ templ cardBody(model CardModel) {
 	<div class="pd-metrics">
 		<div>
 			<p class="pd-kicker">Projected remaining</p>
-			<p class="pd-metric user-text">{ model.Amount } <span class="pd-unit">{ model.Unit }</span></p>
+			<p class="pd-metric user-text">{ amount } <span class="pd-unit">{ unit }</span></p>
 			<p class="pd-secondary">{ model.Days }</p>
 			<p class="pd-secondary">{ model.Completion }</p>
 		</div>
 		<div>
 			<svg class="pd-spark" viewBox="0 0 160 64" role="img" aria-label={ model.Caption }>
+				<line class="pd-spark-base" x1="8" y1="56" x2="152" y2="56"></line>
+				if model.ForecastFill != "" {
+					<polygon class="pd-spark-fill" points={ model.ForecastFill }></polygon>
+				}
 				if model.RecordedLine != "" {
 					<polyline class="pd-spark-recorded" points={ model.RecordedLine }></polyline>
 				}
@@ -59,13 +71,20 @@ templ cardBody(model CardModel) {
 					<polyline class="pd-spark-forecast" points={ model.ForecastLine }></polyline>
 				}
 				if model.RecordedDot != "" {
-					<circle class="pd-spark-recorded" cx={ dotX(model.RecordedDot) } cy={ dotY(model.RecordedDot) } r="3"></circle>
+					<circle class="pd-spark-recorded" cx={ dotX(model.RecordedDot) } cy={ dotY(model.RecordedDot) } r="3.5"></circle>
 				}
-				if model.ForecastDot != "" {
-					<circle class="pd-spark-forecast" cx={ dotX(model.ForecastDot) } cy={ dotY(model.ForecastDot) } r="3"></circle>
+				if model.ForecastStart != "" {
+					<circle class="pd-spark-end" cx={ dotX(model.ForecastStart) } cy={ dotY(model.ForecastStart) } r="3.5"></circle>
+				}
+				if model.ForecastEnd != "" {
+					<circle class="pd-spark-end" cx={ dotX(model.ForecastEnd) } cy={ dotY(model.ForecastEnd) } r="3.5"></circle>
 				}
 			</svg>
-			<p class="pd-caption">{ model.Caption }</p>
+			if compact {
+				<p class="pd-caption pd-legend">{ legend }</p>
+			} else {
+				<p class="pd-caption">{ legend }</p>
+			}
 		</div>
 	</div>
 	<div class="pd-progress-row">
@@ -81,8 +100,8 @@ templ cardBody(model CardModel) {
 		</svg>
 		<p class="pd-percent">{ model.ProgressText }</p>
 	</div>
-	<p class="pd-secondary user-text">{ model.Recorded }</p>
-	<p class="pd-footnote">{ model.Footnote }</p>
+	<p class="pd-secondary user-text">{ recorded }</p>
+	<p class="pd-footnote">{ note }</p>
 }
 
 // Detail shows the Burndown configuration and the shared summary.
@@ -98,7 +117,7 @@ templ Detail(token string, item widget.Instance, asOf time.Time) {
 			<p class="pd-secondary">This widget could not be displayed.</p>
 		} else {
 			<article class={ "pd-detail accent-" + model.Palette }>
-				@cardBody(model)
+				@cardBody(model, false)
 			</article>
 			<section class="pd-panel">
 				<h2>Configuration</h2>

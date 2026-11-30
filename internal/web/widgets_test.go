@@ -19,9 +19,13 @@ func TestNewWidgetLifecycles(t *testing.T) {
 		"type": {"streak"}, "title": {"Reading"}, "start_date": {"2026-06-15"}, "description": {"Pages"},
 	}))
 	if !strings.Contains(home.Body.String(), "1 day") || !strings.Contains(home.Body.String(), "not a daily check-in") {
-		t.Fatalf("streak card = %s", home.Body.String())
+		t.Fatalf("streak detail = %s", home.Body.String())
 	}
 	id := newest(t, mem)
+	streakCard := session.get(t, "/")
+	if !strings.Contains(streakCard.Body.String(), "Since start · no check-ins") || strings.Contains(streakCard.Body.String(), "not a daily check-in") {
+		t.Fatalf("streak card = %s", streakCard.Body.String())
+	}
 	detail := session.get(t, "/widgets/"+id)
 	if !strings.Contains(detail.Body.String(), "No earlier runs.") || !strings.Contains(detail.Body.String(), "Pages") {
 		t.Fatalf("streak detail = %s", detail.Body.String())

@@ -9,7 +9,7 @@ import (
 )
 
 // Card shows the count and quick actions outside the detail link.
-// Implements: TLY-005, TLY-006
+// Implements: TLY-005, TLY-006, UI-017
 // Spec: docs/specs/0003-more-widgets.md
 templ Card(item widget.Instance, asOf time.Time) {
 	{{ model := cardModel(item, asOf, nil) }}
@@ -19,7 +19,12 @@ templ Card(item widget.Instance, asOf time.Time) {
 	<article class={ "pd-card accent-" + model.Palette }>
 		<a class="pd-card-link" href={ templ.URL("/widgets/" + model.ID) }>
 			<div class="pd-card-top">
-				<span class="pd-badge">TALLY</span>
+				<span class="pd-type">
+					<span class="pd-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4v16M12 4v16M17 4v16M5 17l14-12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+					</span>
+					<span class="pd-badge">TALLY</span>
+				</span>
 				<span class="pd-arrow" aria-hidden="true">→</span>
 			</div>
 			<h2 class="pd-card-title user-text">{ model.Title }</h2>
@@ -31,7 +36,14 @@ templ Card(item widget.Instance, asOf time.Time) {
 					<p class="pd-secondary">{ model.GoalText }</p>
 					<div class="pd-progress-row">
 						<svg class="pd-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-							<rect x="0" y="0" height="8" width={ width(model.Progress) } fill="var(--pd-cyan)" rx="4"></rect>
+							<defs>
+								<linearGradient id={ "tally-" + model.ID }>
+									<stop offset="0%" stop-color="var(--pd-pink)"></stop>
+									<stop offset="55%" stop-color="var(--pd-violet)"></stop>
+									<stop offset="100%" stop-color="var(--pd-cyan)"></stop>
+								</linearGradient>
+							</defs>
+							<rect x="0" y="0" height="8" width={ width(model.Progress) } fill={ "url(#tally-" + model.ID + ")" } rx="4"></rect>
 						</svg>
 						<p class="pd-percent">{ model.ProgressText }</p>
 					</div>
