@@ -8,13 +8,18 @@ import (
 )
 
 // Card is the Streak summary.
-// Implements: STK-002, STK-006
+// Implements: STK-002, STK-006, UI-016, UI-017
 // Spec: docs/specs/0003-more-widgets.md
 templ Card(item widget.Instance, asOf time.Time) {
 	{{ model := cardModel(item, asOf) }}
 	<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
 		<div class="pd-card-top">
-			<span class="pd-badge">STREAK</span>
+			<span class="pd-type">
+				<span class="pd-icon" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3c2 3 4 4.5 4 8a4 4 0 1 1-8 0c0-1.5.8-2.8 1.6-3.8.2 1.4 1.2 2.2 2.2 2.2C11.8 7.6 12 5 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>
+				</span>
+				<span class="pd-badge">STREAK</span>
+			</span>
 			<span class="pd-arrow" aria-hidden="true">→</span>
 		</div>
 		<h2 class="pd-card-title user-text">{ model.Title }</h2>
@@ -25,7 +30,7 @@ templ Card(item widget.Instance, asOf time.Time) {
 			<p class="pd-metric">{ model.Current }</p>
 			<p class="pd-secondary">Started { model.Started }</p>
 			<p class="pd-secondary">Personal best { model.Best }</p>
-			<p class="pd-footnote">{ checkinNote }</p>
+			<p class="pd-footnote">{ cardNote }</p>
 		}
 	</a>
 }

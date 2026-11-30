@@ -45,6 +45,7 @@ This application is generic software. Personal dashboard content is data, not so
 | Homepage visual design | `docs/specs/dashboard-design.md` |
 | Burndown behavior | `docs/specs/0002-burndown.md` |
 | Streak, Countdown, Decision Countdown, and Tally | `docs/specs/0003-more-widgets.md` |
+| Homepage visual adjustment | `docs/plans/0003-adjust-ui.md` |
 | Why this stack | `docs/decisions/0001-initial-stack.md` |
 | Widget modules and the Burndown model | `docs/decisions/0002-widget-modules-and-burndown.md` |
 | Increment plan and verification evidence | `docs/plans/0002-burndown-increments.md` |

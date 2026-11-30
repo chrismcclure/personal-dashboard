@@ -28,7 +28,7 @@ import (
 	"personal-dashboard/internal/widget/tally"
 )
 
-// Verifies: DATA-007, DATA-008, BD-011
+// Verifies: DATA-007, DATA-008, BD-011, UI-016, UI-017
 func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 	pool := openPool(t, "")
 	prepareEmptyApp(t, pool)
@@ -68,22 +68,29 @@ func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 		demo.SessionsTitle,
 		"12",
 		"Projected remaining",
-		"102,000.00",
+		"$102,000",
 		"Estimated completion",
 		"days remaining",
-		"Latest recorded balance",
-		"Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.",
+		"Principal-only estimate",
+		"Recorded / Projected",
+		"Since start",
 	} {
 		if !strings.Contains(body, text) {
 			t.Fatalf("homepage missing %q", text)
 		}
+	}
+	if strings.Contains(body, "exclude interest") || strings.Contains(body, "102,000.00") {
+		t.Fatal("homepage kept the detail-page amount or disclosure")
+	}
+	if strings.Count(body, "pd-icon") < 6 {
+		t.Fatal("a summary card is missing its type icon")
 	}
 	if strings.Contains(body, "Your dashboard is ready") {
 		t.Fatal("seeded homepage showed the empty state")
 	}
 	for _, id := range ids[:2] {
 		detail := demoPage(t, pool, start, "/widgets/"+id)
-		if !strings.Contains(detail, "Projected remaining") || !strings.Contains(detail, "Estimated completion") || !strings.Contains(detail, "days remaining") {
+		if !strings.Contains(detail, "Projected remaining") || !strings.Contains(detail, "Estimated completion") || !strings.Contains(detail, "days remaining") || !strings.Contains(detail, "102,000.00") || !strings.Contains(detail, "Latest recorded balance") || !strings.Contains(detail, "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.") {
 			t.Fatalf("detail missing projection: %s", detail)
 		}
 	}

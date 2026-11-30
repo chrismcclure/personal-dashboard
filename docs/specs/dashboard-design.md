@@ -39,7 +39,7 @@ The page is the dashboard, not a comparison of concepts.
 - There is no settings control.
 - A soft spectrum glow sits behind the content at one edge. It does not animate.
 - The widget grid uses a 24px gap. One column below 768px, two columns from 768px, three columns from 1200px.
-- Cards are at least 280px tall and grow with their content.
+- Cards use about 20px of padding and a 20px radius. They grow with their content. A typical summary is compact. There is no minimum height that stretches empty space, and essential text is not clipped.
 
 With no widgets, the header remains and a welcome panel explains that widgets track things the person cares about. The action is “Add your first widget”. When widgets exist, including the demos from DATA-007, this empty state is not shown. An empty page does not by itself create widgets.
 
@@ -47,26 +47,28 @@ With widgets, a dashed “Add a widget” tile follows the cards. It matches the
 
 ## Shared card
 
-Every card has an 18px radius, a subtle border, a shadow, and a dark surface. Inside it: a type badge, a colored icon, the user-entered title, an arrow, a summary, secondary text, and a bottom region for the widget type.
+Every card has a 20px radius, a subtle border, a shadow, and a flat dark surface. A light gray gradient does not cover the card. Inside it: a type badge, a colored local SVG icon, the user-entered title, an arrow, a large metric, concise secondary text, and a widget-specific visualization or control.
 
-The whole card is one link to the detail page. It contains no nested links or buttons. Focus and hover brighten the border and add a restrained glow. Hover may lift the card by a few pixels. `prefers-reduced-motion: reduce` disables that lift. Essential text is visible without hover.
+The summary navigation is one link to the detail page. That link contains no nested links or buttons. A quick action sits outside the link. Focus and hover brighten the border and add a restrained glow. Hover may lift the card by a few pixels. `prefers-reduced-motion: reduce` disables that lift. Essential text and controls are visible without hover.
 
 Accent palettes are violet, cyan, pink, and green. The palette is chosen from the widget id, so a reload does not change it.
 
 ## Burndown card
 
-The badge reads “BURNDOWN”. The summary shows the projected remaining amount and unit, the label “Projected remaining”, estimated days remaining, and the estimated completion date. A sparkline and a progress bar with a textual percentage sit with those figures. The latest recorded balance and its date appear when an observation exists. Otherwise the card says “No balance recorded”.
+The badge reads “BURNDOWN” beside a trend icon. The summary shows the label “Projected remaining”, the projected remaining amount, estimated days remaining, and the estimated completion date. A sparkline, a compact series legend, and a progress bar with a textual percentage sit with those figures. When an observation exists, the card gives a short recorded-as-of date. Otherwise the card says “No balance recorded”. The full recorded amount and date stay on the detail page.
+
+A USD amount with no fractional part is shown on the card with a dollar sign and grouped dollars, such as “$102,000”. Any other amount keeps its scale, and the detail page always shows the scaled amount with its unit. See UI-016.
 
 The metric and sparkline sit side by side when the card is at least 260px wide, and stack below that.
 
 The sparkline is drawn from the calculation engine:
 
-- A solid line is recorded history: the start, balance observations, and balances after recorded reductions.
-- A dashed line is the projection.
-- With no observations and no actual reductions, only the dashed projection is drawn. The caption says there is no recorded history.
-- The caption states which series are present, so the line style is not the only distinction.
+- A solid line is recorded history: the start, balance observations, and balances after recorded reductions. One recorded point is a point, not an invented line.
+- A dashed line is the projection, with a visible start, a visible end, a baseline, and a restrained fill.
+- With no observations and no actual reductions, only the dashed projection is drawn.
+- The visible legend names the series that are drawn. The accessible name still says which line is recorded history and which is projected.
 
-The progress track is muted. The fill uses a pink-to-violet-to-cyan gradient. The percentage is text outside the bar.
+The progress track is muted. The fill uses a pink-to-violet-to-cyan gradient. The percentage is text outside the bar. The card says “Principal-only estimate”. The detail page keeps the full sentence about interest, escrow, fees, and other balance changes.
 
 Unavailable values use words, not a fake zero:
 
@@ -76,7 +78,7 @@ Unavailable values use words, not a fake zero:
 - Data that cannot be read: “This widget could not be displayed.”
 - A dashboard list failure uses the shared application error page.
 
-Long titles wrap. Large amounts stay in tabular numerals and wrap inside the card. The footnote “Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.” is visible.
+Long titles wrap. Large amounts stay in tabular numerals and wrap inside the card. The card does not replace the detail-page disclosure.
 
 ## Other pages
 
@@ -115,7 +117,7 @@ Color tokens are the CSS variables in Tokens. Templates use those variables or c
 - Verification: manual review
 - Scope: delivered
 
-Content is centered and at most 1440px wide. The grid gap is 24px. There is one column below 768px, two from 768px, and three from 1200px. Cards are at least 280px tall, use an 18px radius, and grow with their content. The page has no horizontal scroll at a phone width.
+Content is centered and at most 1440px wide. The grid gap is 24px. There is one column below 768px, two from 768px, and three from 1200px. Cards use about 20px of padding and a 20px radius, grow with their content, and do not stretch from a minimum height or clip essential text. The page has no horizontal scroll at a phone width.
 
 ### UI-005
 
@@ -131,7 +133,7 @@ There is no settings control. A soft spectrum glow sits behind the content and d
 - Verification: automated test
 - Scope: delivered
 
-The whole card is one link to its detail page and contains no nested links or buttons.
+The summary navigation is one link to its detail page and contains no nested links or buttons. A quick action sits outside that link.
 
 ### UI-007
 
@@ -171,7 +173,7 @@ The typeface is the system sans stack. Headings are bold. Metrics use tabular nu
 - Verification: automated test
 - Scope: delivered
 
-The sparkline uses a solid line for recorded history and a dashed line for the projection. With no observations and no actual reductions, only the dashed projection is drawn, and the caption says there is no recorded history. The metric and sparkline sit side by side when the card is at least 260px wide, and stack below that.
+The sparkline uses a solid line for recorded history and a dashed line for the projection. One recorded point stays one point. The projection shows its start and end. With no observations and no actual reductions, only the dashed projection is drawn. The visible legend names Recorded, Projected, or both. The accessible name still distinguishes the solid history from the dashed projection. The metric and sparkline sit side by side when the card is at least 260px wide, and stack below that.
 
 ### UI-012
 
@@ -195,7 +197,7 @@ Detail, edit, delete, type selection, and error pages use the same background, t
 - Verification: automated test
 - Scope: delivered
 
-The homepage header shows the supplied Cyan Anchor mark, the solid cyan block and two rainbow blocks, at 36px beside the product name. The image keeps its aspect ratio and uses empty alt text because the heading names the product. The shared document head links favicon.svg, favicon.ico, the 16px and 32px PNG fallbacks, apple-touch-icon.png, and site.webmanifest. theme-color is #0B1026, the one literal color in the head because that meta attribute does not use a CSS variable. Brand files are same-origin static assets. The manifest does not make the application available offline.
+The homepage header shows the supplied Cyan Anchor mark, the solid cyan block and two rainbow blocks, at about 40px and within 36–44px beside the product name. The image keeps its aspect ratio and uses empty alt text because the heading names the product. The shared document head links favicon.svg, favicon.ico, the 16px and 32px PNG fallbacks, apple-touch-icon.png, and site.webmanifest. theme-color is #0B1026, the one literal color in the head because that meta attribute does not use a CSS variable. Brand files are same-origin static assets. The manifest does not make the application available offline.
 
 ### UI-015
 
@@ -203,4 +205,20 @@ The homepage header shows the supplied Cyan Anchor mark, the solid cyan block an
 - Verification: automated test
 - Scope: delivered
 
-The product name is Eventually™. The homepage heading shows Eventually in a static gradient of the pink, violet, blue, cyan, green, and yellow tokens, and uses the primary text color when gradient text is unavailable. The trademark mark is smaller, raised, and muted. The tagline "Tracking things until they actually happen." is below the name in the secondary text color. On a narrow screen the heading and Add widget wrap onto separate rows and do not overlap. The homepage document title is Eventually™. Every other document title is the page name, then " | Eventually™". The manifest name is Eventually™ and its short name is Eventually. The startup script's ready line uses the product name.
+The product name is Eventually™. The homepage heading shows Eventually in a static gradient of the pink, violet, blue, cyan, green, and yellow tokens, and uses the primary text color when gradient text is unavailable. The heading is about 36–44px on a wide screen. The trademark mark is smaller, raised, and muted. The tagline "Tracking things until they actually happen." is below the name in the secondary text color. On a narrow screen the heading and Add widget wrap onto separate rows and do not overlap. The homepage document title is Eventually™. Every other document title is the page name, then " | Eventually™". The manifest name is Eventually™ and its short name is Eventually. The startup script's ready line uses the product name.
+
+### UI-016
+
+- Status: active
+- Verification: automated test
+- Scope: delivered
+
+Homepage summaries stay short, and detail pages keep the full explanation. A Burndown card shows "Principal-only estimate". Its detail page shows "Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes." A whole-dollar USD card amount uses a dollar sign and grouped dollars. The detail page shows the scaled amount and the unit. A Streak card shows "Since start · no check-ins". Its detail page says the count is calendar days since the start and is not a daily check-in.
+
+### UI-017
+
+- Status: active
+- Verification: automated test
+- Scope: delivered
+
+Each summary card shows a same-origin SVG icon for its widget type beside the type badge. The icon is decorative because the badge names the type. The page does not request an icon from another origin.
