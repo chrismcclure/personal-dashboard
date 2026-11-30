@@ -44,6 +44,21 @@ type FormView struct {
 	Errors      []FieldError
 }
 
+// Actor applies one confirmed widget action to the stored document.
+type Actor interface {
+	Act(item Instance, form url.Values, asOf time.Time) (data json.RawMessage, errs []FieldError, err error)
+}
+
+// Confirmer renders a confirmation page for a widget action.
+type Confirmer interface {
+	Confirm(token string, item Instance, asOf time.Time, errs []FieldError) templ.Component
+}
+
+// DetailErrors renders the detail page with action-field messages.
+type DetailErrors interface {
+	DetailErrors(token string, item Instance, asOf time.Time, errs []FieldError) templ.Component
+}
+
 // Presenter is the contract a widget module registers.
 type Presenter interface {
 	ID() string

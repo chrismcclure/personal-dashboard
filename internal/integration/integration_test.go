@@ -50,6 +50,12 @@ func TestMigrationsOnEmptyDatabase(t *testing.T) {
 	if count != 0 {
 		t.Fatalf("demo initialization rows = %d", count)
 	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM demo_batches`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("demo batches = %d", count)
+	}
 }
 
 // Verifies: CORE-003
@@ -331,6 +337,7 @@ func resetAppSchema(t *testing.T, pool *pgxpool.Pool) {
 	for _, stmt := range []string{
 		`DROP TABLE IF EXISTS widgets`,
 		`DROP TABLE IF EXISTS demo_initialization`,
+		`DROP TABLE IF EXISTS demo_batches`,
 		`DROP TABLE IF EXISTS schema_migrations`,
 	} {
 		if _, err := pool.Exec(t.Context(), stmt); err != nil {

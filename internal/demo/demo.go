@@ -52,7 +52,11 @@ func Instances(start burndown.Date) ([]widget.Instance, error) {
 		}
 		items[i] = widget.Instance{Type: burndown.TypeID, Title: example.Title, Data: raw}
 	}
-	return items, nil
+	more, err := moreInstances(start)
+	if err != nil {
+		return nil, err
+	}
+	return append(items, more...), nil
 }
 
 func mortgage(start, first burndown.Date, reduction int64) burndown.Document {

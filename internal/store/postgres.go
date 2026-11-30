@@ -102,6 +102,63 @@ func (s *Postgres) Update(ctx context.Context, in widget.Instance) (widget.Insta
 	return item, err
 }
 
+// Amend locks the widget row, applies change, and commits the write.
+// Implements: TLY-004, SEC-005
+// Spec: docs/specs/0003-more-widgets.md
+func (s *Postgres) Amend(ctx context.Context, id string, change func(widget.Instance) (widget.Instance, bool, error)) (widget.Instance, error) {
+	id, ok := ParseID(id)
+	if !ok {
+		return widget.Instance{}, ErrNotFound
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return widget.Instance{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	row := tx.QueryRow(ctx, `
+		SELECT id::text, type, title, data, created_at, updated_at
+		FROM widgets
+		WHERE id = $1::uuid
+		FOR UPDATE`, id)
+	current, err := scanWidget(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return widget.Instance{}, ErrNotFound
+	}
+	if err != nil {
+		return widget.Instance{}, err
+	}
+	next, write, err := change(current)
+	if err != nil || !write {
+		if err != nil {
+			return widget.Instance{}, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return widget.Instance{}, err
+		}
+		return current, nil
+	}
+	if next.Title == "" {
+		next.Title = current.Title
+	}
+	if err := validateStored(widget.Instance{Type: current.Type, Title: next.Title, Data: next.Data}); err != nil {
+		return widget.Instance{}, err
+	}
+	updated := tx.QueryRow(ctx, `
+		UPDATE widgets
+		SET title = $2, data = $3::jsonb, updated_at = now()
+		WHERE id = $1::uuid
+		RETURNING id::text, type, title, data, created_at, updated_at`,
+		id, next.Title, string(next.Data))
+	item, err := scanWidget(updated)
+	if err != nil {
+		return widget.Instance{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return widget.Instance{}, err
+	}
+	return item, nil
+}
+
 func (s *Postgres) Delete(ctx context.Context, id string) error {
 	id, ok := ParseID(id)
 	if !ok {

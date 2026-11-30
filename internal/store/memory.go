@@ -97,6 +97,36 @@ func (m *Memory) Update(_ context.Context, in widget.Instance) (widget.Instance,
 	return copyInstance(current), nil
 }
 
+// Amend applies change while holding the store lock.
+// Implements: TLY-004
+// Spec: docs/specs/0003-more-widgets.md
+func (m *Memory) Amend(_ context.Context, id string, change func(widget.Instance) (widget.Instance, bool, error)) (widget.Instance, error) {
+	id, ok := ParseID(id)
+	if !ok {
+		return widget.Instance{}, ErrNotFound
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	current, ok := m.items[id]
+	if !ok {
+		return widget.Instance{}, ErrNotFound
+	}
+	next, write, err := change(copyInstance(current))
+	if err != nil || !write {
+		return copyInstance(current), err
+	}
+	if err := validateStored(next); err != nil {
+		return widget.Instance{}, err
+	}
+	if next.Title != "" {
+		current.Title = next.Title
+	}
+	current.Data = copyInstance(next).Data
+	current.UpdatedAt = m.now()
+	m.items[id] = current
+	return copyInstance(current), nil
+}
+
 func (m *Memory) Delete(_ context.Context, id string) error {
 	id, ok := ParseID(id)
 	if !ok {

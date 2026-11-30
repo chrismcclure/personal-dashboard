@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"strings"
@@ -233,4 +234,96 @@ func (h *Handler) loadWidget(w http.ResponseWriter, r *http.Request) (widget.Ins
 		return widget.Instance{}, false
 	}
 	return item, true
+}
+
+var errActRejected = errors.New("widget action rejected")
+
+// act applies a module action such as a tally adjustment or a recorded review.
+// Implements: TLY-004, TLY-006, DC-004
+// Spec: docs/specs/0003-more-widgets.md
+func (h *Handler) act(w http.ResponseWriter, r *http.Request) {
+	h.applyAction(w, r, false)
+}
+
+// resetForm shows the streak reset confirmation.
+// Implements: STK-004
+// Spec: docs/specs/0003-more-widgets.md
+func (h *Handler) resetForm(w http.ResponseWriter, r *http.Request) {
+	item, ok := h.loadWidget(w, r)
+	if !ok {
+		return
+	}
+	presenter, found := widget.Lookup(item.Type)
+	confirmer, ok := presenter.(widget.Confirmer)
+	if !found || !ok {
+		h.pageNotFound(w, r)
+		return
+	}
+	h.render(w, r, http.StatusOK, confirmer.Confirm(csrf.Token(r.Context()), item, h.asOf(), nil))
+}
+
+func (h *Handler) reset(w http.ResponseWriter, r *http.Request) {
+	h.applyAction(w, r, true)
+}
+
+func (h *Handler) applyAction(w http.ResponseWriter, r *http.Request, reset bool) {
+	item, ok := h.loadWidget(w, r)
+	if !ok {
+		return
+	}
+	presenter, found := widget.Lookup(item.Type)
+	actor, ok := presenter.(widget.Actor)
+	if !found || !ok {
+		h.pageNotFound(w, r)
+		return
+	}
+	var errs []widget.FieldError
+	updated, err := h.Store.Amend(r.Context(), item.ID, func(current widget.Instance) (widget.Instance, bool, error) {
+		data, ferrs, actErr := actor.Act(current, r.PostForm, h.asOf())
+		if actErr != nil {
+			return current, false, actErr
+		}
+		if len(ferrs) > 0 {
+			errs = ferrs
+			return current, false, errActRejected
+		}
+		if bytes.Equal(data, current.Data) {
+			return current, false, nil
+		}
+		current.Data = data
+		return current, true, nil
+	})
+	if errors.Is(err, errActRejected) {
+		token := csrf.Token(r.Context())
+		if reset {
+			if confirmer, ok := presenter.(widget.Confirmer); ok {
+				h.render(w, r, http.StatusUnprocessableEntity, confirmer.Confirm(token, item, h.asOf(), errs))
+				return
+			}
+		}
+		if details, ok := presenter.(widget.DetailErrors); ok {
+			h.render(w, r, http.StatusUnprocessableEntity, details.DetailErrors(token, item, h.asOf(), errs))
+			return
+		}
+		h.render(w, r, http.StatusUnprocessableEntity, presenter.Detail(token, item, h.asOf()))
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		h.widgetNotFound(w, r)
+		return
+	}
+	if err != nil {
+		h.serverError(w, r, err)
+		return
+	}
+	h.logger().Info("widget action", "id", updated.ID, "type", updated.Type)
+	h.redirect(w, r, safeNext(item.ID, r.PostFormValue("next")))
+}
+
+func safeNext(id, next string) string {
+	detail := "/widgets/" + id
+	if next == "/" || next == detail {
+		return next
+	}
+	return detail
 }

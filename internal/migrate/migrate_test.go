@@ -11,7 +11,7 @@ func TestEmbeddedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 {
+	if len(files) != 3 {
 		t.Fatalf("files = %d", len(files))
 	}
 	if files[0].Version != 1 || files[0].Name != "widgets" {
@@ -28,6 +28,9 @@ func TestEmbeddedFiles(t *testing.T) {
 	}
 	if !strings.Contains(files[1].SQL, "CREATE TABLE demo_initialization") {
 		t.Fatal("missing demo initialization table")
+	}
+	if files[2].Version != 3 || files[2].Name != "demo_batches" || !strings.Contains(files[2].SQL, "CREATE TABLE demo_batches") {
+		t.Fatalf("file = %+v", files[2])
 	}
 }
 

@@ -1,12 +1,15 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +25,7 @@ import (
 	"personal-dashboard/internal/web"
 	"personal-dashboard/internal/widget"
 	"personal-dashboard/internal/widget/burndown"
+	"personal-dashboard/internal/widget/tally"
 )
 
 // Verifies: DATA-007, DATA-008, BD-011
@@ -33,8 +37,13 @@ func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := listTitles(t, pool)
-	if len(items) != 2 || items[0] != demo.StandardTitle || items[1] != demo.AcceleratedTitle {
+	if len(items) != 6 || items[0] != demo.StandardTitle || items[1] != demo.AcceleratedTitle {
 		t.Fatalf("titles = %#v", items)
+	}
+	for _, title := range []string{demo.ReadingTitle, demo.GetawayTitle, demo.FocusExperimentTitle, demo.SessionsTitle} {
+		if !containsTitle(items, title) {
+			t.Fatalf("titles = %#v", items)
+		}
 	}
 	if present, seeded := markerState(t, pool); !present || !seeded {
 		t.Fatalf("marker present=%v seeded=%v", present, seeded)
@@ -43,7 +52,7 @@ func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 	if err := demo.Ensure(t.Context(), pool, true, start); err != nil {
 		t.Fatal(err)
 	}
-	if again := listIDs(t, pool); len(again) != 2 || again[0] != ids[0] || again[1] != ids[1] {
+	if again := listIDs(t, pool); len(again) != 6 || again[0] != ids[0] || again[1] != ids[1] {
 		t.Fatalf("restart changed ids from %v to %v", ids, again)
 	}
 
@@ -51,6 +60,13 @@ func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 	for _, text := range []string{
 		demo.StandardTitle,
 		demo.AcceleratedTitle,
+		demo.ReadingTitle,
+		"12 days",
+		demo.GetawayTitle,
+		"45 days to go",
+		demo.FocusExperimentTitle,
+		demo.SessionsTitle,
+		"12",
 		"Projected remaining",
 		"102,000.00",
 		"Estimated completion",
@@ -65,7 +81,7 @@ func TestFreshDemoSeedIsIdempotentAndRenderable(t *testing.T) {
 	if strings.Contains(body, "Your dashboard is ready") {
 		t.Fatal("seeded homepage showed the empty state")
 	}
-	for _, id := range ids {
+	for _, id := range ids[:2] {
 		detail := demoPage(t, pool, start, "/widgets/"+id)
 		if !strings.Contains(detail, "Projected remaining") || !strings.Contains(detail, "Estimated completion") || !strings.Contains(detail, "days remaining") {
 			t.Fatalf("detail missing projection: %s", detail)
@@ -99,7 +115,7 @@ func TestConcurrentDemoSeedInsertsOnePair(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if titles := listTitles(t, pool); len(titles) != 2 || titles[0] != demo.StandardTitle || titles[1] != demo.AcceleratedTitle {
+	if titles := listTitles(t, pool); len(titles) != 6 || titles[0] != demo.StandardTitle || titles[1] != demo.AcceleratedTitle {
 		t.Fatalf("titles = %#v", titles)
 	}
 	if present, seeded := markerState(t, pool); !present || !seeded {
@@ -131,7 +147,7 @@ func TestEditedAndDeletedDemosStayChanged(t *testing.T) {
 	if title != "Edited demo" || target != "1" {
 		t.Fatalf("edited widget = %s %s", title, target)
 	}
-	if count := widgetCount(t, pool); count != 2 {
+	if count := widgetCount(t, pool); count != 6 {
 		t.Fatalf("widgets after edit = %d", count)
 	}
 
@@ -210,9 +226,175 @@ func TestFailedDemoSeedLeavesNothing(t *testing.T) {
 	if err := demo.Ensure(t.Context(), pool, true, burndown.Date{Year: 2026, Month: 1, Day: 31}); err != nil {
 		t.Fatal(err)
 	}
-	if count := widgetCount(t, pool); count != 2 {
+	if count := widgetCount(t, pool); count != 6 {
 		t.Fatalf("recovery inserted %d", count)
 	}
+}
+
+// Verifies: DATA-008, DATA-009
+func TestWidgetBatchUpgradesASeededInstallOnce(t *testing.T) {
+	pool := openPool(t, "")
+	prepareEmptyApp(t, pool)
+	start := burndown.Date{Year: 2026, Month: 1, Day: 31}
+	examples := demo.Examples(start)
+	for i := len(examples) - 1; i >= 0; i-- {
+		raw, err := examples[i].Doc.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.NewPostgres(pool).Create(t.Context(), widget.Instance{
+			Type: "burndown", Title: examples[i].Title, Data: raw,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO demo_initialization (singleton, seeded) VALUES (true, true)`); err != nil {
+		t.Fatal(err)
+	}
+	before := listIDs(t, pool)
+	if err := demo.Ensure(t.Context(), pool, true, start); err != nil {
+		t.Fatal(err)
+	}
+	titles := listTitles(t, pool)
+	if len(titles) != 6 {
+		t.Fatalf("titles = %#v", titles)
+	}
+	for _, title := range []string{demo.StandardTitle, demo.AcceleratedTitle, demo.ReadingTitle, demo.GetawayTitle, demo.FocusExperimentTitle, demo.SessionsTitle} {
+		if !containsTitle(titles, title) {
+			t.Fatalf("missing %s in %#v", title, titles)
+		}
+	}
+	after := listIDs(t, pool)
+	for _, id := range before {
+		if !containsTitle(after, id) {
+			t.Fatalf("upgrade replaced %s", id)
+		}
+	}
+	if err := demo.Ensure(t.Context(), pool, true, start); err != nil {
+		t.Fatal(err)
+	}
+	if widgetCount(t, pool) != 6 {
+		t.Fatalf("second upgrade count = %d", widgetCount(t, pool))
+	}
+
+	prepareEmptyApp(t, pool)
+	if _, err := store.NewPostgres(pool).Create(t.Context(), widget.Instance{Type: "burndown", Title: "Kept", Data: []byte(`{"unit":"USD"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO demo_initialization (singleton, seeded) VALUES (true, true)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := demo.Ensure(t.Context(), pool, false, start); err != nil {
+		t.Fatal(err)
+	}
+	if titles := listTitles(t, pool); len(titles) != 1 || titles[0] != "Kept" {
+		t.Fatalf("disabled upgrade = %#v", titles)
+	}
+	if err := demo.Ensure(t.Context(), pool, true, start); err != nil {
+		t.Fatal(err)
+	}
+	if widgetCount(t, pool) != 1 {
+		t.Fatal("a later enable inserted the widget batch")
+	}
+}
+
+// Verifies: TLY-004
+func TestConcurrentTallyKeepsEveryIncrement(t *testing.T) {
+	pool := openPool(t, "")
+	prepareEmptyApp(t, pool)
+	asOf := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	doc, err := tally.Opening("sessions", 0, nil, "", asOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := doc.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := store.NewPostgres(pool).Create(t.Context(), widget.Instance{Type: tally.TypeID, Title: "Sessions", Data: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const workers = 20
+	var group sync.WaitGroup
+	group.Add(workers)
+	errCh := make(chan error, workers)
+	for i := range workers {
+		go func(op string) {
+			defer group.Done()
+			_, err := store.NewPostgres(pool).Amend(context.Background(), created.ID, func(current widget.Instance) (widget.Instance, bool, error) {
+				data, ferrs, actErr := tally.Act(current, url.Values{"delta": {"1"}, "op": {op}}, asOf)
+				if actErr != nil || len(ferrs) > 0 {
+					return current, false, actErr
+				}
+				if bytes.Equal(data, current.Data) {
+					return current, false, nil
+				}
+				current.Data = data
+				return current, true, nil
+			})
+			errCh <- err
+		}(fmt.Sprintf("op-%d", i))
+	}
+	group.Wait()
+	close(errCh)
+	for err := range errCh {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored, err := store.NewPostgres(pool).Get(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := tally.Parse(stored.Data)
+	if err != nil || tally.Total(parsed) != workers {
+		t.Fatalf("total = %d %v", tally.Total(parsed), err)
+	}
+
+	dupes := make(chan error, 8)
+	group.Add(8)
+	for range 8 {
+		go func() {
+			defer group.Done()
+			_, err := store.NewPostgres(pool).Amend(context.Background(), created.ID, func(current widget.Instance) (widget.Instance, bool, error) {
+				data, ferrs, actErr := tally.Act(current, url.Values{"delta": {"1"}, "op": {"same"}}, asOf)
+				if actErr != nil || len(ferrs) > 0 {
+					return current, false, actErr
+				}
+				if bytes.Equal(data, current.Data) {
+					return current, false, nil
+				}
+				current.Data = data
+				return current, true, nil
+			})
+			dupes <- err
+		}()
+	}
+	group.Wait()
+	close(dupes)
+	for err := range dupes {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored, err = store.NewPostgres(pool).Get(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err = tally.Parse(stored.Data)
+	if err != nil || tally.Total(parsed) != workers+1 {
+		t.Fatalf("duplicate total = %d %v", tally.Total(parsed), err)
+	}
+}
+
+func containsTitle(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func prepareEmptyApp(t *testing.T, pool *pgxpool.Pool) {
@@ -220,7 +402,7 @@ func prepareEmptyApp(t *testing.T, pool *pgxpool.Pool) {
 	if err := migrate.Up(t.Context(), pool, migrate.Files()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(t.Context(), `TRUNCATE widgets, demo_initialization`); err != nil {
+	if _, err := pool.Exec(t.Context(), `TRUNCATE widgets, demo_initialization, demo_batches`); err != nil {
 		t.Fatal(err)
 	}
 }

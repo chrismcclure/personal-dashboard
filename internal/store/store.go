@@ -18,6 +18,10 @@ type Store interface {
 	Create(ctx context.Context, in widget.Instance) (widget.Instance, error)
 	Update(ctx context.Context, in widget.Instance) (widget.Instance, error)
 	Delete(ctx context.Context, id string) error
+	// Amend locks one widget, applies change, and writes when change reports a write.
+	// Implements: TLY-004
+	// Spec: docs/specs/0003-more-widgets.md
+	Amend(ctx context.Context, id string, change func(widget.Instance) (widget.Instance, bool, error)) (widget.Instance, error)
 }
 
 func validData(data json.RawMessage) bool {

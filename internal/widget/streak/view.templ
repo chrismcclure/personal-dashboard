@@ -1,0 +1,170 @@
+package streak
+
+import (
+	"time"
+
+	"personal-dashboard/internal/widget"
+	"personal-dashboard/ui"
+)
+
+// Card is the Streak summary.
+// Implements: STK-002, STK-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Card(item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf) }}
+	<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
+		<div class="pd-card-top">
+			<span class="pd-badge">STREAK</span>
+			<span class="pd-arrow" aria-hidden="true">→</span>
+		</div>
+		<h2 class="pd-card-title user-text">{ model.Title }</h2>
+		if model.Broken {
+			<p>This widget could not be displayed.</p>
+		} else {
+			<p class="pd-kicker">Current streak</p>
+			<p class="pd-metric">{ model.Current }</p>
+			<p class="pd-secondary">Started { model.Started }</p>
+			<p class="pd-secondary">Personal best { model.Best }</p>
+			<p class="pd-footnote">{ checkinNote }</p>
+		}
+	</a>
+}
+
+// Detail shows the commitment, history, and reset action.
+// Implements: STK-002, STK-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Detail(token string, item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf) }}
+	@ui.Layout(item.Title, token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title user-text">{ model.Title }</h1>
+			if model.Broken {
+				<p>This widget could not be displayed.</p>
+			} else {
+				<article class={ "pd-detail accent-" + model.Palette }>
+					<p class="pd-kicker">Current streak</p>
+					<p class="pd-metric">{ model.Current }</p>
+					<p class="pd-secondary">Started { model.Started }</p>
+					<p class="pd-secondary">Personal best { model.Best }</p>
+					<p class="pd-footnote">{ checkinNote }</p>
+					if model.Description == "" {
+						<p class="pd-secondary">No commitment recorded.</p>
+					} else {
+						<p class="user-text">{ model.Description }</p>
+					}
+				</article>
+				<section class="pd-panel">
+					<h2>Earlier runs</h2>
+					if len(model.Runs) == 0 {
+						<p class="pd-secondary">No earlier runs.</p>
+					} else {
+						<ul class="pd-history">
+							for _, run := range model.Runs {
+								<li>
+									<p>{ run.Days } from { run.Start } to { run.End }</p>
+									if run.Note != "" {
+										<p class="pd-secondary user-text">{ run.Note }</p>
+									}
+								</li>
+							}
+						</ul>
+					}
+				</section>
+			}
+			<p class="pd-actions">
+				if !model.Broken {
+					<a class="pd-button" href={ templ.URL("/widgets/" + item.ID + "/reset") }>Reset streak</a>
+					<a class="pd-button pd-button-quiet" href={ templ.URL("/widgets/" + item.ID + "/edit") }>Edit</a>
+				}
+				<a class="pd-button pd-button-danger" href={ templ.URL("/widgets/" + item.ID + "/delete") }>Delete</a>
+			</p>
+		</main>
+	}
+}
+
+// Confirm asks before a streak reset.
+// Implements: STK-004
+// Spec: docs/specs/0003-more-widgets.md
+templ Confirm(token string, item widget.Instance, asOf time.Time, errs []widget.FieldError) {
+	{{ note := "" }}
+	@ui.Layout("Reset streak", token) {
+		<main id="content" class="pd-page">
+			<a href={ templ.URL("/widgets/" + item.ID) } class="pd-back">Back to widget</a>
+			<h1 class="pd-page-title">Reset this streak?</h1>
+			<p class="user-text pd-metric">{ item.Title }</p>
+			<p>Today becomes day 1 of the new run. The previous run ends yesterday. A reset on the start date archives a zero-day run.</p>
+			if message(errs, "confirm") != "" {
+				<p role="alert" class="pd-error">{ message(errs, "confirm") }</p>
+			}
+			<form method="post" action={ "/widgets/" + item.ID + "/reset" } class="pd-form">
+				<input type="hidden" name="_csrf" value={ token }/>
+				<input type="hidden" name="confirm" value="yes"/>
+				<div class="pd-field">
+					<label for="note">Reset note</label>
+					<input id="note" name="note" type="text" value={ note }/>
+					if message(errs, "note") != "" {
+						<p class="pd-error">{ message(errs, "note") }</p>
+					}
+				</div>
+				<div class="pd-actions">
+					<button type="submit" class="pd-button">Reset streak</button>
+					<a class="pd-button pd-button-quiet" href={ templ.URL("/widgets/" + item.ID) }>Cancel</a>
+				</div>
+			</form>
+		</main>
+	}
+}
+
+templ Form(view widget.FormView) {
+	{{ model := formModel(view) }}
+	if model.Heading != "" {
+		@ui.Layout(model.Heading, model.Token) {
+			<main id="content" class="pd-page">
+				<a href={ templ.URL(model.Cancel) } class="pd-back">Back</a>
+				<h1 class="pd-page-title">{ model.Heading }</h1>
+				@formFields(model)
+			</main>
+		}
+	} else {
+		@formFields(model)
+	}
+}
+
+templ formFields(model formView) {
+	<form id="widget-form" method="post" action={ model.Action } hx-post={ model.Action } hx-target="#widget-form" hx-swap="outerHTML" class="pd-form">
+		<input type="hidden" name="_csrf" value={ model.Token }/>
+		if model.IncludeType {
+			<input type="hidden" name="type" value={ TypeID }/>
+		}
+		if len(model.Errors) > 0 {
+			<div role="alert" class="pd-alert">Check the highlighted fields.</div>
+		}
+		<div class="pd-field">
+			<label for="title">Title</label>
+			<input id="title" name="title" type="text" value={ model.Title } required aria-invalid={ invalid(model.TitleErr) }/>
+			if model.TitleErr != "" {
+				<p class="pd-error">{ model.TitleErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="start_date">Start date</label>
+			<input id="start_date" name="start_date" type="date" value={ model.Start } required aria-invalid={ invalid(model.StartErr) }/>
+			if model.StartErr != "" {
+				<p class="pd-error">{ model.StartErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="description">Commitment</label>
+			<textarea id="description" name="description" aria-invalid={ invalid(model.DescriptionErr) }>{ model.Description }</textarea>
+			<p class="pd-secondary">{ checkinNote }</p>
+			if model.DescriptionErr != "" {
+				<p class="pd-error">{ model.DescriptionErr }</p>
+			}
+		</div>
+		<div class="pd-actions">
+			<button type="submit" class="pd-button">Save</button>
+			<a class="pd-button pd-button-quiet" href={ templ.URL(model.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}

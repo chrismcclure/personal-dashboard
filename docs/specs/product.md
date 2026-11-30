@@ -14,7 +14,11 @@ Widget types are added one at a time. The first type is Burndown: a tracker for 
 | Widget instance | One widget on the dashboard, created by the user and stored in PostgreSQL. |
 | Dashboard | The page at `/` that lists instances. |
 | Detail page | The page for a single instance. |
-| Burndown | The only widget type in this release. It projects a remaining amount from a start, a target, scheduled reductions, actual reductions, and balance observations. |
+| Burndown | A widget type that projects a remaining amount from a start, a target, scheduled reductions, actual reductions, and balance observations. |
+| Streak | A widget type that counts calendar days since a start date and can archive that run with an explicit reset. |
+| Countdown | A widget type that counts calendar days until or after a target date. |
+| Decision Countdown | A widget type that counts down to a review date and then records one explicit decision. |
+| Tally | A widget type that counts discrete events from a stored history. |
 | Projected value | A calculated amount or date produced by the schedule. It is not a recorded event. |
 | Actual reduction | A reduction the user explicitly recorded. |
 | Balance observation | A remaining amount the user recorded on a date, used to reset the projection baseline. |
@@ -30,7 +34,7 @@ The software is generic. Personal content is never hardcoded or committed.
 - Personal data does not belong in source, templates, fixtures, migrations, docs, or tracked configuration.
 - Logs must not include widget titles, amounts, schedules, observations, or database credentials.
 - `.env` files, database dumps, and local data stay out of Git.
-- The application does not seed personal data. DATA-007 names the only approved sample content.
+- The application does not seed personal data. DATA-007 and DATA-009 name the only approved sample content.
 - Tests use synthetic data only.
 
 ## Constraints
@@ -47,8 +51,8 @@ The software is generic. Personal content is never hardcoded or committed.
 
 ## In scope
 
-- One dashboard and one Burndown widget type.
-- Selecting that type and creating, viewing, editing, and deleting instances.
+- One dashboard and the Burndown, Streak, Countdown, Decision Countdown, and Tally widget types.
+- Selecting a type and creating, viewing, editing, and deleting instances.
 - Recording actual reductions and balance observations.
 - A summary card and a detail page with a burndown chart.
 - A confirmation step before deleting a widget.
@@ -60,7 +64,6 @@ The software is generic. Personal content is never hardcoded or committed.
 
 - Interest, fees, rate changes, and any increase to the remaining amount other than a higher balance observation.
 - Authentication and accounts.
-- More than one widget type.
 - External integrations and AI features.
 - Drag-and-drop layout, multiple dashboards, and sharing.
 - A background scheduler. Projections refresh when a page is requested.
@@ -78,7 +81,7 @@ Personal-data boundaries owned by this document are below. Persistence, demo ini
 - Implementation: not-applicable
 - Implementation-rationale: The rule forbids personal dashboard content in source-controlled files. There is no function that stores that content in the repository.
 
-User-entered titles, amounts, units, dates, schedules, actuals, observations, and other personal data are not committed in source, templates, fixtures, migrations, documentation, or tracked configuration. Tests use synthetic data only. DATA-007 names the only synthetic dashboard fixtures allowed in source. They are not personal data, and they stay separate from generic widget logic.
+User-entered titles, amounts, units, dates, schedules, actuals, observations, and other personal data are not committed in source, templates, fixtures, migrations, documentation, or tracked configuration. Tests use synthetic data only. DATA-007 and DATA-009 name the only synthetic dashboard fixtures allowed in source. They are not personal data, and they stay separate from generic widget logic.
 
 ### DATA-006
 

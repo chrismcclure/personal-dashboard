@@ -1,0 +1,205 @@
+package tally
+
+import (
+	"time"
+
+	"personal-dashboard/internal/csrf"
+	"personal-dashboard/internal/widget"
+	"personal-dashboard/ui"
+)
+
+// Card shows the count and quick actions outside the detail link.
+// Implements: TLY-005, TLY-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Card(item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf, nil) }}
+	{{ token := csrf.Token(ctx) }}
+	{{ plus := NewOp() }}
+	{{ minus := NewOp() }}
+	<article class={ "pd-card accent-" + model.Palette }>
+		<a class="pd-card-link" href={ templ.URL("/widgets/" + model.ID) }>
+			<div class="pd-card-top">
+				<span class="pd-badge">TALLY</span>
+				<span class="pd-arrow" aria-hidden="true">→</span>
+			</div>
+			<h2 class="pd-card-title user-text">{ model.Title }</h2>
+			if model.Broken {
+				<p>This widget could not be displayed.</p>
+			} else {
+				<p class="pd-metric">{ model.Count } <span class="pd-unit">{ model.Unit }</span></p>
+				if model.HasGoal {
+					<p class="pd-secondary">{ model.GoalText }</p>
+					<div class="pd-progress-row">
+						<svg class="pd-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+							<rect x="0" y="0" height="8" width={ width(model.Progress) } fill="var(--pd-cyan)" rx="4"></rect>
+						</svg>
+						<p class="pd-percent">{ model.ProgressText }</p>
+					</div>
+				}
+			}
+		</a>
+		if !model.Broken {
+			<div class="pd-quick">
+				<form method="post" action={ "/widgets/" + model.ID + "/act" }>
+					<input type="hidden" name="_csrf" value={ token }/>
+					<input type="hidden" name="next" value="/"/>
+					<input type="hidden" name="op" value={ plus }/>
+					<input type="hidden" name="delta" value="1"/>
+					<button type="submit" class="pd-button" aria-label={ "Add 1 " + model.Unit }>+1</button>
+				</form>
+				<form method="post" action={ "/widgets/" + model.ID + "/act" }>
+					<input type="hidden" name="_csrf" value={ token }/>
+					<input type="hidden" name="next" value="/"/>
+					<input type="hidden" name="op" value={ minus }/>
+					<input type="hidden" name="delta" value="-1"/>
+					<button type="submit" class="pd-button pd-button-quiet" aria-label={ "Subtract 1 " + model.Unit }>-1</button>
+				</form>
+			</div>
+		}
+	</article>
+}
+
+// Page shows the adjustment form, history, and goal.
+// Implements: TLY-003, TLY-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Page(token string, item widget.Instance, asOf time.Time, errs []widget.FieldError) {
+	{{ model := cardModel(item, asOf, errs) }}
+	{{ plus := NewOp() }}
+	{{ minus := NewOp() }}
+	{{ adjust := NewOp() }}
+	@ui.Layout(item.Title, token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title user-text">{ model.Title }</h1>
+			if model.Broken {
+				<p>This widget could not be displayed.</p>
+			} else {
+				<article class={ "pd-detail accent-" + model.Palette }>
+					<p class="pd-metric">{ model.Count } <span class="pd-unit">{ model.Unit }</span></p>
+					if model.HasGoal {
+						<p class="pd-secondary">{ model.GoalText }</p>
+						<p class="pd-secondary">{ model.ProgressText }</p>
+					}
+				</article>
+				<section class="pd-panel">
+					<h2>Adjust</h2>
+					if model.AdjustErr != "" {
+						<p role="alert" class="pd-error">{ model.AdjustErr }</p>
+					}
+					<div class="pd-quick">
+						<form method="post" action={ "/widgets/" + item.ID + "/act" }>
+							<input type="hidden" name="_csrf" value={ token }/>
+							<input type="hidden" name="next" value={ "/widgets/" + item.ID }/>
+							<input type="hidden" name="op" value={ plus }/>
+							<input type="hidden" name="delta" value="1"/>
+							<button type="submit" class="pd-button" aria-label={ "Add 1 " + model.Unit }>+1</button>
+						</form>
+						<form method="post" action={ "/widgets/" + item.ID + "/act" }>
+							<input type="hidden" name="_csrf" value={ token }/>
+							<input type="hidden" name="next" value={ "/widgets/" + item.ID }/>
+							<input type="hidden" name="op" value={ minus }/>
+							<input type="hidden" name="delta" value="-1"/>
+							<button type="submit" class="pd-button pd-button-quiet" aria-label={ "Subtract 1 " + model.Unit }>-1</button>
+						</form>
+					</div>
+					<form method="post" action={ "/widgets/" + item.ID + "/act" } class="pd-form">
+						<input type="hidden" name="_csrf" value={ token }/>
+						<input type="hidden" name="next" value={ "/widgets/" + item.ID }/>
+						<input type="hidden" name="op" value={ adjust }/>
+						<div class="pd-field">
+							<label for="adjustment">Signed adjustment</label>
+							<input id="adjustment" name="adjustment" type="text" inputmode="numeric"/>
+						</div>
+						<div class="pd-field">
+							<label for="note">Note</label>
+							<input id="note" name="note" type="text"/>
+						</div>
+						<button type="submit" class="pd-button">Record adjustment</button>
+					</form>
+				</section>
+				<section class="pd-panel">
+					<h2>History</h2>
+					<ul class="pd-history">
+						for _, row := range model.Rows {
+							<li>
+								<p>{ row.Delta } { model.Unit }</p>
+								if row.Note != "" {
+									<p class="pd-secondary user-text">{ row.Note }</p>
+								}
+								<p class="pd-secondary">{ row.At }</p>
+							</li>
+						}
+					</ul>
+				</section>
+			}
+			<p class="pd-actions">
+				if !model.Broken {
+					<a class="pd-button" href={ templ.URL("/widgets/" + item.ID + "/edit") }>Edit</a>
+				}
+				<a class="pd-button pd-button-danger" href={ templ.URL("/widgets/" + item.ID + "/delete") }>Delete</a>
+			</p>
+		</main>
+	}
+}
+
+templ Form(view widget.FormView) {
+	{{ model := formModel(view) }}
+	if model.Heading != "" {
+		@ui.Layout(model.Heading, model.Token) {
+			<main id="content" class="pd-page">
+				<a href={ templ.URL(model.Cancel) } class="pd-back">Back</a>
+				<h1 class="pd-page-title">{ model.Heading }</h1>
+				@formFields(model)
+			</main>
+		}
+	} else {
+		@formFields(model)
+	}
+}
+
+templ formFields(model formView) {
+	<form id="widget-form" method="post" action={ model.Action } hx-post={ model.Action } hx-target="#widget-form" hx-swap="outerHTML" class="pd-form">
+		<input type="hidden" name="_csrf" value={ model.Token }/>
+		if model.IncludeType {
+			<input type="hidden" name="type" value={ TypeID }/>
+		}
+		if len(model.Errors) > 0 {
+			<div role="alert" class="pd-alert">Check the highlighted fields.</div>
+		}
+		<div class="pd-field">
+			<label for="title">Title</label>
+			<input id="title" name="title" type="text" value={ model.Title } required aria-invalid={ invalid(model.TitleErr) }/>
+			if model.TitleErr != "" {
+				<p class="pd-error">{ model.TitleErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="unit">Unit</label>
+			<input id="unit" name="unit" type="text" value={ model.Unit } required aria-invalid={ invalid(model.UnitErr) }/>
+			if model.UnitErr != "" {
+				<p class="pd-error">{ model.UnitErr }</p>
+			}
+		</div>
+		if !model.HasHistory {
+			<div class="pd-field">
+				<label for="initial">Initial count</label>
+				<input id="initial" name="initial" type="text" inputmode="numeric" value={ model.Initial } aria-invalid={ invalid(model.InitialErr) }/>
+				if model.InitialErr != "" {
+					<p class="pd-error">{ model.InitialErr }</p>
+				}
+			</div>
+		}
+		<div class="pd-field">
+			<label for="goal">Goal</label>
+			<input id="goal" name="goal" type="text" inputmode="numeric" value={ model.Goal } aria-invalid={ invalid(model.GoalErr) }/>
+			<p class="pd-secondary">Optional. The count can pass the goal.</p>
+			if model.GoalErr != "" {
+				<p class="pd-error">{ model.GoalErr }</p>
+			}
+		</div>
+		<div class="pd-actions">
+			<button type="submit" class="pd-button">Save</button>
+			<a class="pd-button pd-button-quiet" href={ templ.URL(model.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}

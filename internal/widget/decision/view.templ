@@ -1,0 +1,169 @@
+package decision
+
+import (
+	"time"
+
+	"personal-dashboard/internal/widget"
+	"personal-dashboard/ui"
+)
+
+// Card shows the countdown or review status and a short commitment.
+// Implements: DC-003, DC-005, DC-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Card(item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf) }}
+	<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
+		<div class="pd-card-top">
+			<span class="pd-badge">DECISION</span>
+			<span class="pd-arrow" aria-hidden="true">→</span>
+		</div>
+		<h2 class="pd-card-title user-text">{ model.Title }</h2>
+		if model.Broken {
+			<p>This widget could not be displayed.</p>
+		} else {
+			<p class="pd-metric">{ model.Status }</p>
+			if model.Reviewed {
+				<p class="pd-secondary">{ model.Outcome }</p>
+			}
+			<p class="pd-secondary">Review { model.Review }</p>
+			<p class="pd-secondary user-text">{ model.Preview }</p>
+		}
+	</a>
+}
+
+// Page shows the experiment and the review form or recorded decision.
+// Implements: DC-004, DC-006
+// Spec: docs/specs/0003-more-widgets.md
+templ Page(token string, item widget.Instance, asOf time.Time, errs []widget.FieldError) {
+	{{ model := cardModel(item, asOf) }}
+	@ui.Layout(item.Title, token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title user-text">{ model.Title }</h1>
+			if model.Broken {
+				<p>This widget could not be displayed.</p>
+			} else {
+				<article class={ "pd-detail accent-" + model.Palette }>
+					<p class="pd-metric">{ model.Status }</p>
+					if model.Reviewed {
+						<p class="pd-secondary">{ model.Outcome } on { model.ReviewedAt }</p>
+					}
+					<p class="pd-secondary">Start { model.Start }</p>
+					<p class="pd-secondary">Review { model.Review }</p>
+					<h2>Commitment</h2>
+					<p class="user-text">{ model.Commitment }</p>
+					<h2>Success criteria</h2>
+					<p class="user-text">{ model.Criteria }</p>
+				</article>
+				if model.Reviewed {
+					<section class="pd-panel">
+						<h2>Recorded review</h2>
+						<p>{ model.Outcome }</p>
+						<p class="user-text">{ model.Notes }</p>
+					</section>
+				} else if model.Due {
+					<section class="pd-panel">
+						<h2>Record a review</h2>
+						<p class="pd-secondary">This records one decision. Continue or Adjust does not start another cycle.</p>
+						if message(errs, "outcome") != "" {
+							<p role="alert" class="pd-error">{ message(errs, "outcome") }</p>
+						}
+						<form method="post" action={ "/widgets/" + item.ID + "/act" } class="pd-form">
+							<input type="hidden" name="_csrf" value={ token }/>
+							<input type="hidden" name="next" value={ "/widgets/" + item.ID }/>
+							<fieldset class="pd-field">
+								<legend>Outcome</legend>
+								<label><input type="radio" name="outcome" value="continue"/> Continue</label>
+								<label><input type="radio" name="outcome" value="adjust"/> Adjust</label>
+								<label><input type="radio" name="outcome" value="stop"/> Stop</label>
+							</fieldset>
+							<div class="pd-field">
+								<label for="notes">Review notes</label>
+								<textarea id="notes" name="notes" required aria-invalid={ invalid(message(errs, "notes")) }></textarea>
+								if message(errs, "notes") != "" {
+									<p class="pd-error">{ message(errs, "notes") }</p>
+								}
+							</div>
+							<button type="submit" class="pd-button">Save review</button>
+						</form>
+					</section>
+				}
+			}
+			<p class="pd-actions">
+				if !model.Broken {
+					<a class="pd-button" href={ templ.URL("/widgets/" + item.ID + "/edit") }>Edit</a>
+				}
+				<a class="pd-button pd-button-danger" href={ templ.URL("/widgets/" + item.ID + "/delete") }>Delete</a>
+			</p>
+		</main>
+	}
+}
+
+templ Form(view widget.FormView) {
+	{{ model := formModel(view) }}
+	if model.Heading != "" {
+		@ui.Layout(model.Heading, model.Token) {
+			<main id="content" class="pd-page">
+				<a href={ templ.URL(model.Cancel) } class="pd-back">Back</a>
+				<h1 class="pd-page-title">{ model.Heading }</h1>
+				@formFields(model)
+			</main>
+		}
+	} else {
+		@formFields(model)
+	}
+}
+
+templ formFields(model formView) {
+	<form id="widget-form" method="post" action={ model.Action } hx-post={ model.Action } hx-target="#widget-form" hx-swap="outerHTML" class="pd-form">
+		<input type="hidden" name="_csrf" value={ model.Token }/>
+		if model.IncludeType {
+			<input type="hidden" name="type" value={ TypeID }/>
+		}
+		if model.Locked {
+			<p class="pd-secondary">This experiment has been reviewed. The commitment and dates stay as recorded.</p>
+		}
+		if len(model.Errors) > 0 {
+			<div role="alert" class="pd-alert">Check the highlighted fields.</div>
+		}
+		<div class="pd-field">
+			<label for="title">Title</label>
+			<input id="title" name="title" type="text" value={ model.Title } required aria-invalid={ invalid(model.TitleErr) }/>
+			if model.TitleErr != "" {
+				<p class="pd-error">{ model.TitleErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="commitment">What I am committing to</label>
+			<textarea id="commitment" name="commitment" required readonly?={ model.Locked }>{ model.Commitment }</textarea>
+			if model.CommitmentErr != "" {
+				<p class="pd-error">{ model.CommitmentErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="criteria">Success criteria</label>
+			<textarea id="criteria" name="criteria" required readonly?={ model.Locked }>{ model.Criteria }</textarea>
+			if model.CriteriaErr != "" {
+				<p class="pd-error">{ model.CriteriaErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="start_date">Start date</label>
+			<input id="start_date" name="start_date" type="date" value={ model.Start } required readonly?={ model.Locked } aria-invalid={ invalid(model.StartErr) }/>
+			if model.StartErr != "" {
+				<p class="pd-error">{ model.StartErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="review_date">Review date</label>
+			<input id="review_date" name="review_date" type="date" value={ model.Review } required readonly?={ model.Locked } aria-invalid={ invalid(model.ReviewErr) }/>
+			if model.ReviewErr != "" {
+				<p class="pd-error">{ model.ReviewErr }</p>
+			}
+		</div>
+		<div class="pd-actions">
+			<button type="submit" class="pd-button">Save</button>
+			<a class="pd-button pd-button-quiet" href={ templ.URL(model.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}

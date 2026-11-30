@@ -4,7 +4,7 @@
 
 A local dashboard. A fresh installation can open with the two approved demo widgets in DATA-007. The user can open a type selector, create a registered widget, view it, edit it, and delete it after confirmation. Data remains in PostgreSQL across container recreation when the named volume is kept.
 
-The only registered type is Burndown, specified in `docs/specs/0002-burndown.md`. The earlier Note type is withdrawn. A stored Note row is treated as an unavailable type: it can be opened and deleted, and it cannot be edited.
+The registered types are Burndown, specified in `docs/specs/0002-burndown.md`, and Streak, Countdown, Decision Countdown, and Tally, specified in `docs/specs/0003-more-widgets.md`. The earlier Note type is withdrawn. A stored Note row is treated as an unavailable type: it can be opened and deleted, and it cannot be edited.
 
 ## Routes
 
@@ -72,7 +72,7 @@ These criteria keep their numbers. The requirement record is the testable statem
 
 1. CORE-001. A fresh checkout can be started using the documented Docker Compose workflow, with only Docker and Compose required on the host.
 2. CORE-002. Database migrations run successfully against an empty database.
-3. UI-002, DATA-007, and DATA-008. With no widgets, the dashboard displays an empty state. A fresh database may instead show the approved demos. Startup does not add widgets merely because the dashboard is empty.
+3. UI-002, DATA-007, DATA-008, and DATA-009. With no widgets, the dashboard displays an empty state. A fresh database may instead show the approved demos. Startup does not add widgets merely because the dashboard is empty.
 4. WIDGET-001. Add widget lists each registered type and opens that type's create form.
 5. UI-006. A created widget appears as a clickable dashboard card.
 6. CORE-005. Opening the card shows its detail page.
@@ -88,6 +88,7 @@ These criteria keep their numbers. The requirement record is the testable statem
 16. CORE-004. `GET /healthz` reports success only when the database accepts a ping, and reports failure when it does not.
 17. SEC-007. `scripts/security-check.sh` runs the pinned scanners and fails on the thresholds in `docs/security.md`. An unavailable scanner or a failed database update is a failed check.
 18. CORE-016, CORE-017, and CORE-018. `./start.sh` starts the local stack and `./stop.sh` stops it without deleting data.
+19. STK-001 through STK-006, CD-001 through CD-004, DC-001 through DC-006, and TLY-001 through TLY-006. Streak, Countdown, Decision Countdown, and Tally can be selected, created, viewed, edited, and deleted. Their calculations use the supplied civil date.
 
 ## Requirement records
 
@@ -244,7 +245,7 @@ GET /static/app.css and GET /static/htmx.min.js serve the compiled stylesheet an
 - Verification: automated test
 - Scope: delivered
 
-Add widget lists each registered type by name and description and opens that type's create form. The only registered type is Burndown.
+Add widget lists each registered type by name and description and opens that type's create form. The registered types are Burndown, Streak, Countdown, Decision Countdown, and Tally.
 
 ### WIDGET-003
 

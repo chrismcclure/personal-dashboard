@@ -1,0 +1,112 @@
+package countdown
+
+import (
+	"time"
+
+	"personal-dashboard/internal/widget"
+	"personal-dashboard/ui"
+)
+
+// Card is the Countdown summary.
+// Implements: CD-003, CD-004
+// Spec: docs/specs/0003-more-widgets.md
+templ Card(item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf) }}
+	<a href={ templ.URL("/widgets/" + model.ID) } class={ "pd-card accent-" + model.Palette }>
+		<div class="pd-card-top">
+			<span class="pd-badge">COUNTDOWN</span>
+			<span class="pd-arrow" aria-hidden="true">→</span>
+		</div>
+		<h2 class="pd-card-title user-text">{ model.Title }</h2>
+		if model.Broken {
+			<p>This widget could not be displayed.</p>
+		} else {
+			<p class="pd-metric">{ model.State }</p>
+			<p class="pd-secondary">Target { model.Target }</p>
+		}
+	</a>
+}
+
+// Detail shows the description and target.
+// Implements: CD-004
+// Spec: docs/specs/0003-more-widgets.md
+templ Detail(token string, item widget.Instance, asOf time.Time) {
+	{{ model := cardModel(item, asOf) }}
+	@ui.Layout(item.Title, token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title user-text">{ model.Title }</h1>
+			if model.Broken {
+				<p>This widget could not be displayed.</p>
+			} else {
+				<article class={ "pd-detail accent-" + model.Palette }>
+					<p class="pd-metric">{ model.State }</p>
+					<p class="pd-secondary">Target { model.Target }</p>
+					if model.Description == "" {
+						<p class="pd-secondary">No description yet.</p>
+					} else {
+						<p class="user-text">{ model.Description }</p>
+					}
+				</article>
+			}
+			<p class="pd-actions">
+				if !model.Broken {
+					<a class="pd-button" href={ templ.URL("/widgets/" + item.ID + "/edit") }>Edit</a>
+				}
+				<a class="pd-button pd-button-danger" href={ templ.URL("/widgets/" + item.ID + "/delete") }>Delete</a>
+			</p>
+		</main>
+	}
+}
+
+templ Form(view widget.FormView) {
+	{{ model := formModel(view) }}
+	if model.Heading != "" {
+		@ui.Layout(model.Heading, model.Token) {
+			<main id="content" class="pd-page">
+				<a href={ templ.URL(model.Cancel) } class="pd-back">Back</a>
+				<h1 class="pd-page-title">{ model.Heading }</h1>
+				@formFields(model)
+			</main>
+		}
+	} else {
+		@formFields(model)
+	}
+}
+
+templ formFields(model formView) {
+	<form id="widget-form" method="post" action={ model.Action } hx-post={ model.Action } hx-target="#widget-form" hx-swap="outerHTML" class="pd-form">
+		<input type="hidden" name="_csrf" value={ model.Token }/>
+		if model.IncludeType {
+			<input type="hidden" name="type" value={ TypeID }/>
+		}
+		if len(model.Errors) > 0 {
+			<div role="alert" class="pd-alert">Check the highlighted fields.</div>
+		}
+		<div class="pd-field">
+			<label for="title">Title</label>
+			<input id="title" name="title" type="text" value={ model.Title } required aria-invalid={ invalid(model.TitleErr) }/>
+			if model.TitleErr != "" {
+				<p class="pd-error">{ model.TitleErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="target_date">Target date</label>
+			<input id="target_date" name="target_date" type="date" value={ model.Target } required aria-invalid={ invalid(model.TargetErr) }/>
+			if model.TargetErr != "" {
+				<p class="pd-error">{ model.TargetErr }</p>
+			}
+		</div>
+		<div class="pd-field">
+			<label for="description">Description</label>
+			<textarea id="description" name="description">{ model.Description }</textarea>
+			if model.DescriptionErr != "" {
+				<p class="pd-error">{ model.DescriptionErr }</p>
+			}
+		</div>
+		<div class="pd-actions">
+			<button type="submit" class="pd-button">Save</button>
+			<a class="pd-button pd-button-quiet" href={ templ.URL(model.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}

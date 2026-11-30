@@ -14,7 +14,11 @@ import (
 	"personal-dashboard/internal/widget/burndown"
 )
 
-const advisoryLockKey int64 = 81420002
+const (
+	advisoryLockKey int64 = 81420002
+	batchBurndown         = "burndown"
+	batchWidgets          = "widgets"
+)
 
 type faultKey struct{}
 
@@ -27,10 +31,10 @@ func WithInsertFault(ctx context.Context) context.Context {
 	return context.WithValue(ctx, faultKey{}, struct{}{})
 }
 
-// Ensure inserts the approved demos at most once.
-// A marker row, an existing widget, or enabled=false leaves stored widgets unchanged.
-// The widgets and the marker commit together, or not at all.
-// Implements: DATA-007, DATA-008
+// Ensure inserts the approved demos at most once per batch.
+// The first initialization records whether widgets were inserted.
+// A later batch can be added only when that first pass inserted demos and seeding is still enabled.
+// Implements: DATA-007, DATA-008, DATA-009
 // Spec: docs/specs/architecture.md
 func Ensure(ctx context.Context, pool *pgxpool.Pool, enabled bool, start burndown.Date) error {
 	tx, err := pool.Begin(ctx)
@@ -44,13 +48,25 @@ func Ensure(ctx context.Context, pool *pgxpool.Pool, enabled bool, start burndow
 	}
 	var seeded bool
 	err = tx.QueryRow(ctx, `SELECT seeded FROM demo_initialization WHERE singleton`).Scan(&seeded)
-	if err == nil {
-		return tx.Commit(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return firstInitialization(ctx, tx, enabled, start)
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
 		return err
 	}
+	if !seeded {
+		if err := ensureBatch(ctx, tx, batchBurndown, false); err != nil {
+			return err
+		}
+		if err := ensureBatch(ctx, tx, batchWidgets, false); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	return widgetBatch(ctx, tx, enabled, start)
+}
 
+func firstInitialization(ctx context.Context, tx pgx.Tx, enabled bool, start burndown.Date) error {
 	var count int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM widgets`).Scan(&count); err != nil {
 		return err
@@ -64,17 +80,8 @@ func Ensure(ctx context.Context, pool *pgxpool.Pool, enabled bool, start burndow
 		if err != nil {
 			return err
 		}
-		// Insert the last example first so the first example is newest and listed first.
-		inserted := 0
-		stamp := time.Now().UTC()
-		for i := len(items) - 1; i >= 0; i-- {
-			if ctx.Value(faultKey{}) != nil && inserted > 0 {
-				return ErrIncomplete
-			}
-			if err := insertWidget(ctx, tx, items[i], stamp.Add(time.Duration(inserted)*time.Millisecond)); err != nil {
-				return err
-			}
-			inserted++
+		if err := insertItems(ctx, tx, items); err != nil {
+			return err
 		}
 	}
 	if _, err := tx.Exec(ctx, `
@@ -82,7 +89,79 @@ func Ensure(ctx context.Context, pool *pgxpool.Pool, enabled bool, start burndow
 		VALUES (true, $1)`, insert); err != nil {
 		return err
 	}
+	if err := ensureBatch(ctx, tx, batchBurndown, insert); err != nil {
+		return err
+	}
+	if err := ensureBatch(ctx, tx, batchWidgets, insert); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
+}
+
+func widgetBatch(ctx context.Context, tx pgx.Tx, enabled bool, start burndown.Date) error {
+	present, _, err := batchState(ctx, tx, batchWidgets)
+	if err != nil {
+		return err
+	}
+	if present {
+		return tx.Commit(ctx)
+	}
+	if !enabled {
+		if err := ensureBatch(ctx, tx, batchWidgets, false); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	if _, ok := burndown.ParseDate(start.String()); !ok {
+		return errors.New("demo seed date is invalid")
+	}
+	items, err := MoreInstances(start)
+	if err != nil {
+		return err
+	}
+	if err := insertItems(ctx, tx, items); err != nil {
+		return err
+	}
+	if err := ensureBatch(ctx, tx, batchWidgets, true); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func insertItems(ctx context.Context, tx pgx.Tx, items []widget.Instance) error {
+	inserted := 0
+	stamp := time.Now().UTC()
+	for i := len(items) - 1; i >= 0; i-- {
+		if ctx.Value(faultKey{}) != nil && inserted > 0 {
+			return ErrIncomplete
+		}
+		if err := insertWidget(ctx, tx, items[i], stamp.Add(time.Duration(inserted)*time.Millisecond)); err != nil {
+			return err
+		}
+		inserted++
+	}
+	return nil
+}
+
+func batchState(ctx context.Context, tx pgx.Tx, name string) (bool, bool, error) {
+	var seeded bool
+	err := tx.QueryRow(ctx, `SELECT seeded FROM demo_batches WHERE name = $1`, name).Scan(&seeded)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return true, seeded, nil
+}
+
+func ensureBatch(ctx context.Context, tx pgx.Tx, name string, seeded bool) error {
+	present, _, err := batchState(ctx, tx, name)
+	if err != nil || present {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO demo_batches (name, seeded) VALUES ($1, $2)`, name, seeded)
+	return err
 }
 
 func insertWidget(ctx context.Context, tx pgx.Tx, item widget.Instance, stamp time.Time) error {

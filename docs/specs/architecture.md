@@ -10,9 +10,14 @@ There is one application container. Widget types are modules inside that process
 cmd/dashboard                 process startup, shutdown, wiring
 internal/config               environment configuration
 internal/migrate              versioned SQL migrations
-internal/demo                 approved first-run Burndown examples
+internal/demo                 approved demo fixtures for every widget type
 internal/widget               registry and shared widget types
+internal/widget/civil         civil-date arithmetic shared by widget modules
 internal/widget/burndown      Burndown validation, calculation, and rendering
+internal/widget/streak        Streak validation, calculation, and rendering
+internal/widget/countdown     Countdown validation, calculation, and rendering
+internal/widget/decision      Decision Countdown validation, calculation, and rendering
+internal/widget/tally         Tally validation, calculation, and rendering
 internal/store                PostgreSQL and in-memory persistence of instances
 internal/csrf                 double-submit CSRF checks
 internal/web                  HTTP routing, middleware, and embedded static files
@@ -54,11 +59,11 @@ The database requires those columns. It does not encode per-type rules. Burndown
 
 The store's type-specific behavior is limited to storing and returning that JSON. Validation and interpretation stay in the widget module.
 
-`demo_initialization` holds one row after the first demo initialization. It records whether the approved examples were inserted. It is not a widget, and widget modules do not read it.
+`demo_initialization` holds one row after the first demo initialization. It records whether that first pass inserted widgets. `demo_batches` records each named demo batch. Neither table is a widget, and widget modules do not read them.
 
 ## Calculation boundary
 
-Burndown math lives in `internal/widget/burndown` and does not import HTTP, templ, or the store. Every calculation takes a supplied as-of civil date and does not read the clock. Page handlers compute that date from `DASHBOARD_TIMEZONE` when the request arrives. The default zone is `UTC`. An invalid zone fails startup. No background job refreshes projections.
+Widget math lives in its module and does not import HTTP or the store. Every calculation takes a supplied as-of time and does not read the clock. The civil date is the year, month, and day of that time in its location. Page handlers compute that time from `DASHBOARD_TIMEZONE` when the request arrives. The default zone is `UTC`. An invalid zone fails startup. No background job refreshes projections.
 
 ## Request path
 
@@ -169,7 +174,7 @@ Unknown JSON fields in a Burndown document are rejected. The database does not e
 - Verification: automated test
 - Scope: delivered
 
-After migrations, startup may insert exactly two approved synthetic Burndown widgets: "Demo Mortgage — Standard" and "Demo Mortgage — Accelerated". Each uses USD at scale 2, a starting balance of 10200000 minor units ($102,000.00), a target of 0, and one monthly principal reduction. The standard reduction is 100000 minor units ($1,000.00). The accelerated reduction is 500000 minor units ($5,000.00). The seed date is the civil date in DASHBOARD_TIMEZONE at initialization. The first reduction is one calendar month after that date, using the monthly date rule. One balance observation is stored on the seed date for the starting balance. Actuals are empty. There is no fictional payment history. Completion, progress, days remaining, and projected balances come from the calculation engine and are not stored. The card and detail show the projected remaining balance, the estimated completion date, and the days remaining, and they label recorded and projected information differently. Both widget rows and the demo initialization row are inserted in one transaction. The fixtures live in internal/demo, separate from generic Burndown logic. These two examples are the only dashboard content the repository may contain. Personal data stays out of source control. Logs do not include the demo titles or amounts.
+The burndown demo batch is exactly two approved synthetic Burndown widgets: "Demo Mortgage — Standard" and "Demo Mortgage — Accelerated". Each uses USD at scale 2, a starting balance of 10200000 minor units ($102,000.00), a target of 0, and one monthly principal reduction. The standard reduction is 100000 minor units ($1,000.00). The accelerated reduction is 500000 minor units ($5,000.00). The seed date is the civil date in DASHBOARD_TIMEZONE at initialization. The first reduction is one calendar month after that date, using the monthly date rule. One balance observation is stored on the seed date for the starting balance. Actuals are empty. There is no fictional payment history. Completion, progress, days remaining, and projected balances come from the calculation engine and are not stored. The card and detail show the projected remaining balance, the estimated completion date, and the days remaining, and they label recorded and projected information differently. A fresh database with seeding enabled receives this batch and the DATA-009 batch in one transaction. A later startup does not insert this batch again. The fixtures live in internal/demo, separate from generic Burndown logic. Personal data stays out of source control. Logs do not include the demo titles or amounts.
 
 ### DATA-008
 
@@ -177,7 +182,15 @@ After migrations, startup may insert exactly two approved synthetic Burndown wid
 - Verification: automated test
 - Scope: delivered
 
-Demo initialization runs once. The demo_initialization row means a later startup does not insert widgets. Repeated or concurrent startup cannot create a second pair. A deleted demo is not recreated. An edited demo is not overwritten. If any widget already exists, startup records initialization and inserts nothing. An empty dashboard is not by itself a reason to insert widgets. DASHBOARD_DEMO_SEED=false on first initialization records that choice and inserts nothing; a later restart does not insert the demos even if seeding is later enabled. Unset, true, and 1 enable seeding. An invalid value fails startup before any insert. A failed initialization commits neither widget nor the initialization row. An empty dashboard with an existing initialization row is left empty.
+Each demo batch is initialized once. demo_initialization records whether the first initialization inserted widgets. demo_batches records each named batch. A recorded batch is not inserted again. Repeated or concurrent startup cannot duplicate a batch. A deleted demo is not recreated. An edited demo is not overwritten. If any widget already exists before the first initialization, startup records that choice and inserts nothing, including later batches. An empty dashboard is not by itself a reason to insert widgets. DASHBOARD_DEMO_SEED=false on first initialization records that choice and inserts nothing; a later restart does not insert demos even if seeding is later enabled. That skipped or disabled choice also blocks DATA-009. Unset, true, and 1 enable seeding. An invalid value fails startup before any insert. A failed initialization commits neither the widgets nor the batch rows. An empty dashboard whose first initialization was skipped or disabled stays empty.
+
+### DATA-009
+
+- Status: active
+- Verification: automated test
+- Scope: delivered
+
+The widget demo batch is four approved synthetic widgets. "Demo — Daily Reading" is a Streak whose commitment is "Read for at least 15 minutes each day." and whose start date is 11 calendar days before the seed date, so the seed date displays 12 days. It has no earlier runs. "Demo — Mountain Getaway" is a Countdown whose target is 45 calendar days after the seed date and whose description is "A fictional trip to demonstrate the countdown." "Demo — Morning Focus Experiment" is a Decision Countdown that starts 7 calendar days before the seed date, reviews 14 calendar days after the seed date, commits to "Spend the first 30 minutes of each weekday on one important task before opening messages.", and evaluates "Review whether the routine helped me finish important work and whether I want to continue." It has no recorded review. "Demo — Focus Sessions" is a Tally whose unit is "sessions", whose goal is 30, and whose history is one opening entry of 12 labeled "Demo opening count". Dates are calculated once from the seed civil date and stored. A fresh enabled installation inserts this batch with the burndown batch. An installation whose first initialization inserted demos receives this batch once while seeding remains enabled, without recreating the burndown demos. If seeding is disabled when this batch is first considered, that skip is recorded and a later restart does not insert it. The batch row and its widget rows commit together. Personal data stays out of source control.
 
 ### SEC-003
 

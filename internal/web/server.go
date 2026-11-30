@@ -20,6 +20,10 @@ import (
 	// Implements: WIDGET-001, WIDGET-002
 	// Spec: docs/specs/architecture.md
 	_ "personal-dashboard/internal/widget/burndown"
+	_ "personal-dashboard/internal/widget/countdown"
+	_ "personal-dashboard/internal/widget/decision"
+	_ "personal-dashboard/internal/widget/streak"
+	_ "personal-dashboard/internal/widget/tally"
 	"personal-dashboard/ui"
 )
 
@@ -59,6 +63,9 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /widgets/{id}", h.updateWidget)
 	mux.HandleFunc("GET /widgets/{id}/delete", h.deleteConfirm)
 	mux.HandleFunc("POST /widgets/{id}/delete", h.deleteWidget)
+	mux.HandleFunc("POST /widgets/{id}/act", h.act)
+	mux.HandleFunc("GET /widgets/{id}/reset", h.resetForm)
+	mux.HandleFunc("POST /widgets/{id}/reset", h.reset)
 	mux.HandleFunc("/", h.pageNotFound)
 	return h.recover(h.secure(h.logRequests(h.protect(mux))))
 }

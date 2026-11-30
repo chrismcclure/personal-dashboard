@@ -454,7 +454,13 @@ func TestChooserOffersNote(t *testing.T) {
 	_, handler := newApp(t, store.NewMemory())
 	session := startSession(t, handler)
 	page := session.get(t, "/widgets/new")
-	if !strings.Contains(page.Body.String(), "Add Burndown") || !strings.Contains(page.Body.String(), "Track a remaining amount") || strings.Contains(page.Body.String(), "Add Note") {
+	body := page.Body.String()
+	for _, label := range []string{"Add Burndown", "Track a remaining amount", "Add Streak", "Add Countdown", "Add Decision Countdown", "Add Tally"} {
+		if !strings.Contains(body, label) {
+			t.Fatalf("chooser missing %q", label)
+		}
+	}
+	if strings.Contains(body, "Add Note") {
 		t.Fatalf("chooser = %s", page.Body.String())
 	}
 	missing := session.get(t, "/new/future")
@@ -479,6 +485,9 @@ func (errorStore) Update(context.Context, widget.Instance) (widget.Instance, err
 }
 func (errorStore) Delete(context.Context, string) error {
 	return errors.New("backend exploded")
+}
+func (errorStore) Amend(context.Context, string, func(widget.Instance) (widget.Instance, bool, error)) (widget.Instance, error) {
+	return widget.Instance{}, errors.New("backend exploded")
 }
 
 func newApp(t *testing.T, st store.Store) (*Handler, http.Handler) {

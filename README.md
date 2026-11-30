@@ -100,7 +100,7 @@ Agent-generated specifications and tests also require scrutiny. An agent can mis
 
 The dashboard is organized around reusable widget types. Each instance stores its user-entered configuration and content in PostgreSQL.
 
-Widgets provide a concise summary on the homepage and link to a dedicated detail view. The only registered type is Burndown.
+Widgets provide a concise summary on the homepage and link to a dedicated detail view. The registered types are Burndown, Streak, Countdown, Decision Countdown, and Tally.
 
 You can create a Burndown, see its projected card, open the detail page, edit settings, and delete it after confirmation. The calculation engine treats an unconfirmed schedule as a forecast, counts a linked actual once, and resets the baseline from a stored balance observation. Amounts are integer minor units. The projection excludes interest and other increases.
 
@@ -208,18 +208,27 @@ An invalid `DASHBOARD_DEMO_SEED` value stops startup before any widget is insert
 
 ## Demo data
 
-A fresh database, with seeding left on and no widgets yet, opens with two fictional Burndown widgets:
+A fresh database, with seeding left on and no widgets yet, opens with two fictional Burndown widgets and one fictional example of each other widget type:
 
 | Widget | Starting balance | Target | Monthly principal reduction |
 | --- | --- | --- | --- |
 | Demo Mortgage — Standard | $102,000 | $0 | $1,000 |
 | Demo Mortgage — Accelerated | $102,000 | $0 | $5,000 |
 
-Both use USD. The starting date is the civil date in `DASHBOARD_TIMEZONE` when initialization runs, and the first reduction is one calendar month later. Each widget stores that opening balance as an observation. Neither stores a payment history. The cards and detail pages calculate the projected remaining balance, estimated completion, and days remaining. Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.
+Both mortgages use USD. The starting date is the civil date in `DASHBOARD_TIMEZONE` when initialization runs, and the first reduction is one calendar month later. Each widget stores that opening balance as an observation. Neither stores a payment history. The cards and detail pages calculate the projected remaining balance, estimated completion, and days remaining. Projections include principal reductions only and exclude interest, escrow, fees, and other balance changes.
 
-The widgets are ordinary rows in PostgreSQL. Edit or delete them in the same way as a widget you created. Initialization is recorded in the database and is not repeated: a restart does not recreate a deleted demo, overwrite an edit, or fill a dashboard that you emptied. An installation that already has widgets is left as it is, and that choice is recorded too.
+The other examples, calculated once from that same seed date, are:
 
-Set `DASHBOARD_DEMO_SEED=false` before the first startup to skip the demos. That decision is stored, so a later restart does not insert them. These two examples are the only dashboard content in the repository. Personal titles, amounts, and other personal data stay out of source control. The fixture lives in `internal/demo`, separate from the generic Burndown calculation.
+| Widget | Type | What it shows |
+| --- | --- | --- |
+| Demo — Daily Reading | Streak | A commitment to read for 15 minutes, started 11 days earlier, so the seed date shows 12 days. No earlier runs. |
+| Demo — Mountain Getaway | Countdown | A fictional trip 45 days after the seed date. |
+| Demo — Morning Focus Experiment | Decision Countdown | A weekday focus experiment that started 7 days earlier and reviews 14 days later. No decision is recorded yet. |
+| Demo — Focus Sessions | Tally | 12 sessions toward a goal of 30, stored as one labeled opening entry. |
+
+The widgets are ordinary rows in PostgreSQL. Edit or delete them in the same way as a widget you created. Each demo batch is recorded and is not repeated: a restart does not recreate a deleted demo, overwrite an edit, or fill a dashboard that you emptied. An installation that already had widgets before the first initialization is left as it is. An installation that already received the mortgage demos receives the four newer examples once, and does not receive a second pair of mortgages.
+
+Set `DASHBOARD_DEMO_SEED=false` before the first startup to skip the demos. That decision is stored, so a later restart does not insert them. These examples are the only dashboard content in the repository. Personal titles, amounts, and other personal data stay out of source control. The fixtures live in `internal/demo`, separate from generic widget logic.
 
 ## Migrations
 

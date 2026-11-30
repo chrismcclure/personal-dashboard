@@ -8,7 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY assets ./assets
 COPY ui ./ui
-COPY internal/widget/burndown ./internal/widget/burndown
+COPY internal/widget ./internal/widget
 RUN mkdir -p /out \
     && npx @tailwindcss/cli -i ./assets/app.css -o /out/app.css --minify \
     && cp node_modules/htmx.org/dist/htmx.min.js /out/htmx.min.js
