@@ -1,0 +1,7 @@
+.git
+.env
+node_modules
+coverage.out
+bin
+internal/web/staticfiles
+**/*_templ.go

@@ -1,0 +1,117 @@
+package ui
+
+import (
+	"time"
+
+	"personal-dashboard/internal/widget"
+)
+
+// DashboardPage is the homepage, including the empty state and both add actions.
+// Implements: UI-002, UI-005, UI-014, UI-015
+// Spec: docs/specs/dashboard-design.md
+templ DashboardPage(token string, items []widget.Instance, asOf time.Time) {
+	@Layout(ProductName, token) {
+		<main id="content" class="pd-page">
+			<header class="pd-header">
+				<div class="pd-brand">
+					<img class="pd-logo" src="/static/brand/icons/logo-mark.svg" alt="" width="36" height="36"/>
+					<div>
+						<h1 class="pd-page-title"><span class="pd-wordmark">Eventually</span><span class="pd-tm">™</span></h1>
+						<p class="pd-subtitle">{ Tagline }</p>
+					</div>
+				</div>
+				<a class="pd-add" href="/widgets/new">+ Add widget</a>
+			</header>
+			if len(items) == 0 {
+				<section class="pd-empty">
+					<h2>Your dashboard is ready</h2>
+					<p class="pd-secondary">Widgets track the things you care about. Add one to see progress here.</p>
+					<p class="pd-actions"><a class="pd-button" href="/widgets/new">Add your first widget</a></p>
+				</section>
+			} else {
+				<ul class="pd-grid">
+					for _, item := range items {
+						<li>@widgetCard(item, asOf)</li>
+					}
+					<li>
+						<a class="pd-add-tile" href="/widgets/new">
+							<span class="pd-plus" aria-hidden="true">+</span>
+							<span>Add a widget</span>
+						</a>
+					</li>
+				</ul>
+			}
+		</main>
+	}
+}
+
+templ unsupportedCard(item widget.Instance) {
+	<a href={ templ.URL("/widgets/" + item.ID) } class="pd-card">
+		<div class="pd-card-top">
+			<span class="pd-badge">Unavailable</span>
+			<span class="pd-arrow" aria-hidden="true">→</span>
+		</div>
+		<h2 class="pd-card-title user-text">{ item.Title }</h2>
+		<p class="pd-secondary">This widget type is not available in this version.</p>
+	</a>
+}
+
+templ NewWidgetPage(token string) {
+	@Layout("Add widget", token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title">Add widget</h1>
+			<p class="pd-secondary">Choose a widget type.</p>
+			<ul class="pd-grid">
+				for _, typ := range widget.Types() {
+					<li class="pd-panel">
+						<h2>{ typ.Name }</h2>
+						<p class="pd-secondary">{ typ.Description }</p>
+						<p class="pd-actions"><a class="pd-button" href={ templ.URL("/new/" + typ.ID) }>Add { typ.Name }</a></p>
+					</li>
+				}
+			</ul>
+		</main>
+	}
+}
+
+templ UnsupportedDetail(token string, item widget.Instance) {
+	@Layout(item.Title, token) {
+		<main id="content" class="pd-page">
+			<a href="/" class="pd-back">Back to dashboard</a>
+			<h1 class="pd-page-title user-text">{ item.Title }</h1>
+			<p>This widget type is not available in this version.</p>
+			<p class="pd-actions"><a class="pd-button pd-button-danger" href={ templ.URL("/widgets/" + item.ID + "/delete") }>Delete</a></p>
+		</main>
+	}
+}
+
+templ UnavailableEdit(token string, item widget.Instance) {
+	@Layout("Cannot edit widget", token) {
+		<main id="content" class="pd-page">
+			<a href={ templ.URL("/widgets/" + item.ID) } class="pd-back">Back to widget</a>
+			<h1 class="pd-page-title">This widget cannot be edited</h1>
+			<p class="pd-secondary">This widget type is not available in this version.</p>
+		</main>
+	}
+}
+
+templ DeletePage(token string, item widget.Instance, needsConfirm bool) {
+	@Layout("Delete widget", token) {
+		<main id="content" class="pd-page">
+			<a href={ templ.URL("/widgets/" + item.ID) } class="pd-back">Back to widget</a>
+			<h1 class="pd-page-title">Delete this widget?</h1>
+			<p class="user-text pd-metric">{ item.Title }</p>
+			<p class="pd-secondary">This widget will be removed. This cannot be undone.</p>
+			if needsConfirm {
+				<p role="alert" class="pd-error">Confirm deletion to remove this widget.</p>
+			}
+			<form method="post" action={ "/widgets/" + item.ID + "/delete" } class="pd-actions">
+				<input type="hidden" name="_csrf" value={ token }/>
+				<input type="hidden" name="confirm" value="yes"/>
+				<button type="submit" class="pd-button pd-button-danger">Delete widget</button>
+				<a href={ templ.URL("/widgets/" + item.ID) } class="pd-button pd-button-quiet">Cancel</a>
+			</form>
+		</main>
+	}
+}

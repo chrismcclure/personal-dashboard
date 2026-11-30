@@ -1,0 +1,64 @@
+# Implements: CORE-001, CORE-011, SEC-001
+# Spec: docs/specs/0001-dashboard-foundation.md
+# Local defaults use a generic database password. It is not a production secret.
+# PostgreSQL is not published to the host. The web port is published on localhost only.
+# `docker compose down` keeps the postgres_data volume. `docker compose down -v` deletes it.
+
+services:
+  postgres:
+    image: postgres:19.0
+    environment:
+      POSTGRES_USER: dashboard
+      POSTGRES_PASSWORD: dashboard
+      POSTGRES_DB: dashboard
+    volumes:
+      # PostgreSQL 18+ keeps the data directory under this path. Mounting
+      # /var/lib/postgresql/data directly prevents the image from starting.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dashboard -d dashboard"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      target: runtime
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://dashboard:dashboard@postgres:5432/dashboard?sslmode=disable}
+      HTTP_ADDR: ${HTTP_ADDR:-0.0.0.0:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DASHBOARD_TIMEZONE: ${DASHBOARD_TIMEZONE:-UTC}
+      DASHBOARD_DEMO_SEED: ${DASHBOARD_DEMO_SEED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  trace:
+    profiles: ["trace"]
+    build:
+      context: .
+      target: build
+    working_dir: /src
+    volumes:
+      - .:/src
+    entrypoint: ["go", "run", "./cmd/traceability"]
+    command: ["check"]
+
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    environment:
+      DATABASE_URL: postgres://dashboard:dashboard@postgres:5432/dashboard_test?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

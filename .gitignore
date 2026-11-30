@@ -1,0 +1,11 @@
+# Implements: DATA-006
+# Spec: docs/specs/product.md
+.env
+*.dump
+*.sql.gz
+node_modules/
+bin/
+coverage.out
+internal/web/staticfiles/*
+!internal/web/staticfiles/.gitkeep
+**/*_templ.go

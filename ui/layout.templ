@@ -1,0 +1,39 @@
+package ui
+
+// Layout is the shared page chrome for the dashboard and the pages linked from it.
+// Implements: UI-013, UI-014, UI-015
+// Spec: docs/specs/dashboard-design.md
+templ Layout(title string, token string) {
+	<!DOCTYPE html>
+	<html lang="en" data-theme="light">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="theme-color" content="#0B1026"/>
+			<meta name="csrf-token" content={ token }/>
+			<title>{ DocumentTitle(title) }</title>
+			<link rel="icon" href="/static/brand/icons/favicon.svg" type="image/svg+xml"/>
+			<link rel="icon" href="/favicon.ico" sizes="any"/>
+			<link rel="icon" href="/static/brand/icons/favicon-16.png" type="image/png" sizes="16x16"/>
+			<link rel="icon" href="/static/brand/icons/favicon-32.png" type="image/png" sizes="32x32"/>
+			<link rel="apple-touch-icon" href="/static/brand/icons/apple-touch-icon.png"/>
+			<link rel="manifest" href="/static/brand/site.webmanifest"/>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/htmx.min.js"></script>
+		</head>
+		<body hx-headers={ csrfHeader(token) }>
+			<a href="#content" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--pd-card)] focus:px-3 focus:py-2">Skip to content</a>
+			{ children... }
+		</body>
+	</html>
+}
+
+templ ErrorPage(token string, heading string, message string) {
+	@Layout(heading, token) {
+		<main id="content" class="pd-page">
+			<h1 class="pd-page-title">{ heading }</h1>
+			<p class="pd-secondary">{ message }</p>
+			<p class="pd-actions"><a class="pd-button" href="/">Back to dashboard</a></p>
+		</main>
+	}
+}
