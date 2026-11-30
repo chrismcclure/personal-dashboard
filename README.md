@@ -4,6 +4,10 @@ Eventually™ is a personal dashboard built to explore **spec-driven development
 
 The application provides a practical setting for the experiment: reusable widgets, persistent data, and a Go backend. The central question is how to make AI-assisted development intentional, reviewable, and maintainable as a project grows.
 
+![Eventually homepage showing the approved demo widgets](docs/images/dashboard.png)
+
+The homepage above is a fresh dashboard. The widgets are the approved fictional examples, and their dates are calculated from the day the database was first initialized.
+
 ## Quick start
 
 Docker Engine and Docker Compose are the only prerequisites. The Docker engine must be running. Go, Node, and PostgreSQL are not required on the host.
